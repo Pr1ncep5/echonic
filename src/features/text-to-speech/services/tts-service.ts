@@ -1,5 +1,5 @@
 import { Effect, Schedule } from "effect";
-import { chatterbox } from "@/lib/chatterbox-client";
+import { generateSpeechGeneratePost } from "@/lib/api/chatterbox";
 import { TtsInferenceError, TtsTimeoutError } from "../domain/errors";
 
 class HttpStatusError extends Error {
@@ -45,8 +45,8 @@ export function generateSpeech(
   // Single inference request attempt
   const singleAttempt = Effect.tryPromise({
     try: async (signal) => {
-      const { data, error, response } = await chatterbox.POST("/generate", {
-        body: {
+      const { data, status } = await generateSpeechGeneratePost(
+        {
           prompt: options.prompt,
           voice_key: options.voiceKey,
           temperature: options.temperature ?? 0.8,
@@ -55,24 +55,23 @@ export function generateSpeech(
           repetition_penalty: options.repetitionPenalty ?? 1.2,
           norm_loudness: options.normLoudness ?? true,
         },
-        parseAs: "arrayBuffer",
-        signal,
-      });
+        { signal },
+      );
 
-      if (error) {
+      if (status !== 200) {
         throw new HttpStatusError(
-          response.status,
-          typeof error === "object" && error !== null
-            ? JSON.stringify(error)
-            : "Chatterbox API rejected the generation request",
+          status,
+          data instanceof Blob
+            ? "Chatterbox API rejected the generation request"
+            : JSON.stringify(data),
         );
       }
 
-      if (!(data instanceof ArrayBuffer)) {
+      if (!(data instanceof Blob) || data.size === 0) {
         throw new Error("Chatterbox returned an invalid or empty audio response");
       }
 
-      return Buffer.from(data);
+      return Buffer.from(await data.arrayBuffer());
     },
     catch: (cause) =>
       new TtsInferenceError({

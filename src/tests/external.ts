@@ -65,20 +65,23 @@ export const fakePolar = {
 
 /** What the Chatterbox client returns for an HTTP error with this status. */
 export function chatterboxFailure(status: number) {
-  return {
-    data: undefined,
-    error: { detail: "Chatterbox failed" },
-    response: new Response(null, { status }),
-  };
+  return { data: { detail: "Chatterbox failed" }, status, headers: new Headers() };
 }
 
 export const chatterboxPost = vi.fn<(path: string, init: unknown) => Promise<unknown>>(async () =>
   chatterboxFailureStatus === null
-    ? { data: new ArrayBuffer(16), error: undefined, response: new Response(null, { status: 200 }) }
+    ? { data: new Blob([new ArrayBuffer(16)]), status: 200, headers: new Headers() }
     : chatterboxFailure(chatterboxFailureStatus),
 );
 
-export const fakeChatterbox = { POST: chatterboxPost };
+/**
+ * In place of `@/lib/chatterbox-client`, so the generated client still runs. The spy gets
+ * the body as an object rather than JSON, which is easier to assert on.
+ */
+export const fakeChatterbox = {
+  chatterboxFetch: (path: string, init: { body: string }) =>
+    chatterboxPost(path, { ...init, body: JSON.parse(init.body) }),
+};
 
 /**
  * Replaces the global `fetch`. The app's only use of it is reading stored audio back from

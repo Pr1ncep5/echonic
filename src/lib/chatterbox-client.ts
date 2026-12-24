@@ -1,13 +1,4 @@
-import createClient from "openapi-fetch";
-import type { paths } from "@/types/chatterbox-api";
 import { env } from "./env";
-
-export const chatterbox = createClient<paths>({
-  baseUrl: env.CHATTERBOX_API_URL,
-  headers: {
-    "x-api-key": env.CHATTERBOX_API_KEY,
-  },
-});
 
 /**
  * Sends every request of the generated client in ./api/chatterbox.ts (`bun run sync-api`),

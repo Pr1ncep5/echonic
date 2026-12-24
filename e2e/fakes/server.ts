@@ -7,11 +7,9 @@
  */
 import { serve } from "bun";
 
-import type { paths } from "@/types/chatterbox-api";
+import type { TTSRequest } from "@/lib/api/chatterbox";
 import { wavOfSeconds } from "@/tests/audio";
 import { APP_URL, FAKE_PORT } from "../support/env";
-
-type GenerateBody = paths["/generate"]["post"]["requestBody"]["content"]["application/json"];
 
 /** Type this in the text to make Chatterbox reject the request (4xx, so it is not retried). */
 const FAIL_MARKER = "[fail]";
@@ -39,7 +37,7 @@ async function generate(request: Request): Promise<Response> {
   }
   // Typed from the generated API types, so `bun run sync-api` breaks this file at
   // type-check when the real request changes.
-  const body: GenerateBody = await request.json();
+  const body: TTSRequest = await request.json();
   if (body.prompt.includes(FAIL_MARKER)) {
     return Response.json({ detail: "Rejected by the fake" }, { status: 422 });
   }

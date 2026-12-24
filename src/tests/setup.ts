@@ -41,7 +41,7 @@ vi.mock("@/lib/polar", async (importOriginal) => {
 
 vi.mock("@/lib/chatterbox-client", async () => {
   const { fakeChatterbox } = await import("./external");
-  return { chatterbox: fakeChatterbox };
+  return fakeChatterbox;
 });
 
 beforeEach(async () => {
