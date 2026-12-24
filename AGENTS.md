@@ -16,7 +16,7 @@ IMPORTANT: Bun only. Never use npm, npx, yarn or pnpm. Use `bunx` for one-off to
 - `bun run check` — lint + types + format check. Run before finishing any change; it is what CI runs.
 - `bun run fmt` / `bun run lint:fix` — fix formatting and lint
 - `bun run db:seed` — seed system voices; `bunx drizzle-kit push` — apply schema
-- `bun run sync-api` — regenerate the Chatterbox API types
+- `bun run sync-api` — regenerate the Chatterbox API client in `src/lib/api` (never hand-edit it)
 
 - `bun run test:db` — start the test database (Docker, port 5433); `bun run test:db:stop` to remove it
 - `bun run test` — run the tests once; `bun run test:watch` while working

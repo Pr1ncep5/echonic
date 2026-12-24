@@ -19,6 +19,7 @@
   },
   "ignorePatterns": [
     "src/components/ui/**",
+    "src/lib/api/**",
     "src/hooks/use-transcript-viewer.ts",
     ".next/**",
     "out/**",

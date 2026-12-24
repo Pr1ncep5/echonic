@@ -19,7 +19,7 @@
     "e2e": "playwright test",
     "e2e:serve": "bun e2e/serve.ts",
     "db:seed": "bun run scripts/seed-system-voices.ts",
-    "sync-api": "bun run scripts/sync-api.ts",
+    "sync-api": "orval && oxfmt src/lib/api",
     "clean": "rm -rf .next node_modules && bun install",
     "bump-nextjs": "bunx @next/codemod@canary upgrade latest",
     "doctor": "bunx react-doctor@latest"
@@ -109,6 +109,7 @@
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "^0.31.11",
     "openapi-typescript": "^7.13.0",
+    "orval": "^8.55.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.1.2000",
