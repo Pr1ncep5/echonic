@@ -2,6 +2,13 @@
 
 Smaller decisions and the reasons for them, newest first. Hard-to-reverse decisions get an ADR in `docs/adr/` and are only linked here.
 
+## 2026-11-16: ElevenLabs UI components
+
+- **The ElevenLabs UI components are used self-hosted; nothing calls the ElevenLabs API.** They live in `src/components/ui/eleven-labs/` and are generated code like the rest of `components/ui`: wrapped, not edited. The one exception is the import path of `live-waveform` in `mic-selector.tsx` and `voice-button.tsx`, which the registry got wrong for a subfolder install.
+- **`speech-input`, `conversation-bar`, `voice-picker`, `matrix` and `use-scribe` were deleted.** The first two call ElevenLabs Scribe and Agents from inside the component, so they cannot be pointed at our own service. `voice-picker` draws one WebGL orb per row (browsers allow about 16 at once) and cannot separate Custom from System voices. `matrix` had no place in the interface.
+- **`use-transcript-viewer.ts` is excluded from lint** for the same reason `components/ui` is: it is registry code that fails our rules as shipped.
+- **The orb's noise texture is served from `public/orb/`.** The component fetched it from ElevenLabs' CDN at runtime, which would have sent every visitor's browser there. This is the second edit to the generated files (the URL in `orb.tsx`).
+
 ## 2026-11-14: tests
 
 - **Vitest for unit and integration tests, Playwright for end-to-end.** The aim is a test for every domain rule in `AGENTS.md`, not a coverage figure. Components are not tested on their own; the end-to-end journeys cover the interface that matters.

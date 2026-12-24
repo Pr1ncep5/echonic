@@ -34,8 +34,6 @@
     "@better-auth/passkey": "1.7.32",
     "@dicebear/collection": "^9.4.3",
     "@dicebear/core": "^9.4.3",
-    "@elevenlabs/client": "^1.45.0",
-    "@elevenlabs/react": "^1.26.8",
     "@paralleldrive/cuid2": "^3.3.0",
     "@polar-sh/sdk": "~1.0.2",
     "@radix-ui/react-dropdown-menu": "^2.3.1",

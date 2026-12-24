@@ -17,7 +17,14 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "ignorePatterns": ["src/components/ui/**", ".next/**", "out/**", "build/**", "next-env.d.ts"],
+  "ignorePatterns": [
+    "src/components/ui/**",
+    "src/hooks/use-transcript-viewer.ts",
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts"
+  ],
   "rules": {},
   "overrides": [
     {

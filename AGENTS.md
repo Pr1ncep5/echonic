@@ -60,7 +60,7 @@ Lint is oxlint, format is oxfmt. Do not hand-format or argue with them.
 
 - `src/features/<name>/` — domain code: `views` compose `components`; `hooks`; `data` (constants); `services` and `workflows` (server logic); `domain` (tagged errors).
 - `src/components/` — shared, domain-free UI. If a component's name mentions a domain concept (Voice, Generation, Organization), it belongs in a feature.
-- `src/components/ui/` — generated shadcn code. Add with `bunx shadcn@latest add <name>`; never hand-edit it, wrap it instead.
+- `src/components/ui/` — generated shadcn code. Add with `bunx shadcn@latest add <name>`; never hand-edit it, wrap it instead. `eleven-labs/` holds the ElevenLabs UI components, used without the ElevenLabs API; the two edits made to them are listed in `docs/decisions.md`.
 - `src/trpc/routers/` — thin routers; business logic goes in feature workflows.
 
 ## Code rules
