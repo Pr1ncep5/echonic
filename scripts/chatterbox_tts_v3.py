@@ -169,7 +169,9 @@ with image.imports():
     ],
     volumes={R2_MOUNT_PATH: r2_bucket},
 )
-@modal.concurrent(max_inputs=10)
+# Requests wait for each other, so Modal adds a server from the third one on. Up to 10 wait here
+# meanwhile, since that is often faster than the new server's start.
+@modal.concurrent(max_inputs=10, target_inputs=2)
 class Chatterbox:
     @modal.enter()
     def load_model(self):

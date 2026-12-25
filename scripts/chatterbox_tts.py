@@ -46,6 +46,7 @@ MIN_TEMPERATURE = 0.5
 
 with image.imports():
     import io
+    import threading
     from pathlib import Path
 
     import torchaudio as ta
@@ -95,11 +96,16 @@ with image.imports():
     ],
     volumes={R2_MOUNT_PATH: r2_bucket},
 )
-@modal.concurrent(max_inputs=10)
+# Requests wait for each other, so Modal adds a server from the third one on. Up to 10 wait here
+# meanwhile, since that is often faster than the new server's start.
+@modal.concurrent(max_inputs=10, target_inputs=2)
 class Chatterbox:
     @modal.enter()
     def load_model(self):
         self.model = ChatterboxTurboTTS.from_pretrained(device="cuda")
+        # The model keeps the Voice of the request it is working on. Without the lock, two
+        # requests at once could be spoken in each other's Voice.
+        self.lock = threading.Lock()
 
     @modal.asgi_app()
     def serve(self):
@@ -160,15 +166,16 @@ class Chatterbox:
         norm_loudness: bool = True,
     ):
         temperature = max(temperature, MIN_TEMPERATURE)
-        wav = self.model.generate(
-            prompt,
-            audio_prompt_path=audio_prompt_path,
-            temperature=temperature,
-            top_p=top_p,
-            top_k=top_k,
-            repetition_penalty=repetition_penalty,
-            norm_loudness=norm_loudness,
-        )
+        with self.lock:
+            wav = self.model.generate(
+                prompt,
+                audio_prompt_path=audio_prompt_path,
+                temperature=temperature,
+                top_p=top_p,
+                top_k=top_k,
+                repetition_penalty=repetition_penalty,
+                norm_loudness=norm_loudness,
+            )
 
         buffer = io.BytesIO()
         ta.save(buffer, wav, self.model.sr, format="wav")
