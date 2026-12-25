@@ -113,10 +113,11 @@ export const outboxKindEnum = pgEnum("outbox_kind", [
   "R2_DELETE",
   "R2_DELETE_PREFIX",
   "USAGE_EVENT",
+  "WORD_TIMINGS",
 ]);
 
 /**
- * Side effects on external services (R2, Polar) that must eventually happen. A row is
+ * Work with external services (R2, Polar, the speech service) that must eventually happen. A row is
  * written in the same transaction as the change that causes it and removed once the
  * side effect succeeds. See docs/adr/0002-outbox-for-external-side-effects.md.
  */
