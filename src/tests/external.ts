@@ -1,11 +1,12 @@
 import { Effect } from "effect";
 import { vi } from "vitest";
 
+import type { Word } from "@/lib/api/speech";
 import type * as r2 from "@/lib/r2";
 
 /**
- * Stand-ins for the services outside our system: Polar, Chatterbox and R2. setup.ts puts
- * them in place of the real clients for every test. A test describes the outside world with
+ * Stand-ins for the services outside our system: Polar, Chatterbox, the speech service and
+ * R2. setup.ts puts them in place of the real clients for every test. A test describes the outside world with
  * the `given…` functions and can assert on what was sent with the exported spies.
  *
  * They are created once, here, and never inside a `vi.mock` factory: the app's modules are
@@ -16,6 +17,9 @@ type SubscriptionState = "active" | "none" | "outage";
 
 let subscriptionState: SubscriptionState = "none";
 let chatterboxFailureStatus: number | null = null;
+let speechConfigured = true;
+let speechFailureStatus: number | null = null;
+let transcript: Word[] = [];
 
 /** The Organization making the request has an active Subscription. */
 export function givenSubscription() {
@@ -32,10 +36,31 @@ export function givenChatterboxFails(status: number) {
   chatterboxFailureStatus = status;
 }
 
-/** Back to the default: no Subscription, Chatterbox working. Called before each test. */
+/** What the speech service hears in any audio: these words, one second apart. */
+export function givenTranscript(...words: string[]) {
+  transcript = words.map((text, index) => ({ text, start: index, end: index + 0.5 }));
+}
+
+/** The speech service answers with this HTTP status. */
+export function givenSpeechFails(status: number) {
+  speechFailureStatus = status;
+}
+
+/** This deployment runs without the speech service, which is optional. */
+export function givenNoSpeechService() {
+  speechConfigured = false;
+}
+
+/**
+ * Back to the default: no Subscription, Chatterbox working, and a speech service that works
+ * but hears nothing. Called before each test.
+ */
 export function resetExternal() {
   subscriptionState = "none";
   chatterboxFailureStatus = null;
+  speechConfigured = true;
+  speechFailureStatus = null;
+  transcript = [];
 }
 
 export const polarGetState = vi.fn<(orgId: string) => Promise<unknown>>(async (orgId) => {
@@ -81,6 +106,26 @@ export const chatterboxPost = vi.fn<(path: string, init: unknown) => Promise<unk
 export const fakeChatterbox = {
   chatterboxFetch: (path: string, init: { body: string }) =>
     chatterboxPost(path, { ...init, body: JSON.parse(init.body) }),
+};
+
+export const speechPost = vi.fn<(path: string, init: RequestInit) => Promise<unknown>>(async () =>
+  speechFailureStatus === null
+    ? {
+        data: { text: transcript.map((word) => word.text).join(" "), words: transcript },
+        status: 200,
+        headers: new Headers(),
+      }
+    : {
+        data: { detail: "The speech service failed" },
+        status: speechFailureStatus,
+        headers: new Headers(),
+      },
+);
+
+/** In place of `@/lib/speech-client`, so the generated client still runs. */
+export const fakeSpeech = {
+  isSpeechConfigured: () => speechConfigured,
+  speechFetch: speechPost,
 };
 
 /**

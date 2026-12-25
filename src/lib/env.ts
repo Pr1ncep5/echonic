@@ -22,6 +22,9 @@ export const env = createEnv({
 
     CHATTERBOX_API_KEY: z.string().min(1),
     CHATTERBOX_API_URL: z.url(),
+    // The speech-to-text service, which takes the same API key as Chatterbox. Optional: what
+    // needs it is switched off without it.
+    SPEECH_API_URL: z.url().optional(),
 
     SENTRY_DSN: z.url(),
 

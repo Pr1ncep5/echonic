@@ -6,7 +6,7 @@ Smaller decisions and the reasons for them, newest first. Hard-to-reverse decisi
 
 - **Orval replaces `openapi-typescript` and `openapi-fetch`.** Both come from one project that is in maintenance mode and gets no more updates, and `openapi-typescript` crashes next to TypeScript 7. Orval is actively maintained, runs on TypeScript 7 and writes a single file without a runtime package.
 - **Hey API was tried first and rejected.** Its last stable release (0.99.0, June 2026) also crashes next to TypeScript 7, so it needed a tool package of its own with TypeScript 6, and its repository had been quiet since September.
-- **`src/lib/chatterbox-client.ts` sends the generated client's requests.** It adds the URL and API key, which come from the environment, so the generated code holds nothing about a particular deployment.
+- **`src/lib/chatterbox-client.ts` and `speech-client.ts` send the generated clients' requests.** They add the URL and API key, which come from the environment, so the generated code holds nothing about a particular deployment.
 - **The generated code is committed and excluded from lint.** `bun run sync-api` is run by hand, not in the build, so a build never depends on the Modal service being awake.
 - **Keep Orval up to date.** It had several advisories in 2026 for specs that inject code into the generated client. Ours comes from our own service, which keeps the risk low; read the diff after `sync-api` all the same.
 
