@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { FileAudio, Pause, Play, Scissors, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -14,18 +13,22 @@ import { SampleTrimEditor } from "./sample-trim-editor";
 export function SamplePreview({
   file,
   onFileChange,
+  isTrimming,
+  onTrimmingChange,
 }: {
   file: File;
   onFileChange: (file: File | null) => void;
+  /** Whether the trim editor is open. The form holds this, to not submit an unfinished trim. */
+  isTrimming: boolean;
+  onTrimmingChange: (isTrimming: boolean) => void;
 }) {
   const { isPlaying, togglePlay } = useAudioPlayback(file);
   const duration = useAudioDuration(file);
-  const [isTrimming, setIsTrimming] = useState(false);
 
   const toggleTrimming = () => {
     // The trim editor has a player of its own.
     if (isPlaying) togglePlay();
-    setIsTrimming((open) => !open);
+    onTrimmingChange(!isTrimming);
   };
 
   return (
@@ -77,11 +80,8 @@ export function SamplePreview({
       {isTrimming && (
         <SampleTrimEditor
           file={file}
-          onApply={(trimmed) => {
-            onFileChange(trimmed);
-            setIsTrimming(false);
-          }}
-          onCancel={() => setIsTrimming(false)}
+          onApply={onFileChange}
+          onCancel={() => onTrimmingChange(false)}
         />
       )}
     </div>

@@ -93,10 +93,14 @@ function FileDropzone({
   file,
   onFileChange,
   isInvalid,
+  isTrimming,
+  onTrimmingChange,
 }: {
   file: File | null;
   onFileChange: (file: File | null) => void;
   isInvalid?: boolean;
+  isTrimming: boolean;
+  onTrimmingChange: (isTrimming: boolean) => void;
 }) {
   const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
     accept: { "audio/*": [] },
@@ -110,7 +114,14 @@ function FileDropzone({
   });
 
   if (file) {
-    return <SamplePreview file={file} onFileChange={onFileChange} />;
+    return (
+      <SamplePreview
+        file={file}
+        onFileChange={onFileChange}
+        isTrimming={isTrimming}
+        onTrimmingChange={onTrimmingChange}
+      />
+    );
   }
 
   return (
@@ -232,6 +243,7 @@ class CreateVoiceRequestError extends Error {
 export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateFormProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
+  const [isTrimming, setIsTrimming] = useState(false);
 
   const createMutation = useMutation({
     mutationFn: async ({
@@ -337,6 +349,11 @@ export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateForm
         <form.Field name="file">
           {(field) => {
             const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            const handleFileChange = (file: File | null) => {
+              // The trim editor belongs to the sample it was opened on.
+              setIsTrimming(false);
+              field.handleChange(file);
+            };
 
             return (
               <Field data-invalid={isInvalid}>
@@ -356,16 +373,20 @@ export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateForm
                   <TabsContent value="upload">
                     <FileDropzone
                       file={field.state.value}
-                      onFileChange={field.handleChange}
+                      onFileChange={handleFileChange}
                       isInvalid={isInvalid}
+                      isTrimming={isTrimming}
+                      onTrimmingChange={setIsTrimming}
                     />
                   </TabsContent>
 
                   <TabsContent value="record">
                     <VoiceRecorder
                       file={field.state.value}
-                      onFileChange={field.handleChange}
+                      onFileChange={handleFileChange}
                       isInvalid={isInvalid}
+                      isTrimming={isTrimming}
+                      onTrimmingChange={setIsTrimming}
                     />
                   </TabsContent>
                 </Tabs>
@@ -510,8 +531,12 @@ export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateForm
         >
           {({ isSubmitting }) => {
             const submitButton = (
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Creating..." : "Create voice"}
+              <Button type="submit" disabled={isSubmitting || isTrimming}>
+                {isSubmitting
+                  ? "Creating..."
+                  : isTrimming
+                    ? "Finish trimming first"
+                    : "Create voice"}
               </Button>
             );
 

@@ -16,10 +16,14 @@ export function VoiceRecorder({
   file,
   onFileChange,
   isInvalid,
+  isTrimming,
+  onTrimmingChange,
 }: {
   file: File | null;
   onFileChange: (file: File | null) => void;
   isInvalid?: boolean;
+  isTrimming: boolean;
+  onTrimmingChange: (isTrimming: boolean) => void;
 }) {
   const {
     isRecording,
@@ -57,7 +61,14 @@ export function VoiceRecorder({
   }
 
   if (file) {
-    return <SamplePreview file={file} onFileChange={handleFileChange} />;
+    return (
+      <SamplePreview
+        file={file}
+        onFileChange={handleFileChange}
+        isTrimming={isTrimming}
+        onTrimmingChange={onTrimmingChange}
+      />
+    );
   }
 
   if (isRecording) {
