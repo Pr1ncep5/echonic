@@ -33,7 +33,8 @@ r2_bucket = modal.CloudBucketMount(
 )
 
 # Modal setup
-image = modal.Image.debian_slim(python_version="3.10").uv_pip_install(
+# 3.11 is the newest Python for this release: it needs a numpy that later ones cannot install.
+image = modal.Image.debian_slim(python_version="3.11").uv_pip_install(
     "chatterbox-tts==0.1.6",
     "fastapi[standard]==0.124.4",
     "peft==0.18.0",

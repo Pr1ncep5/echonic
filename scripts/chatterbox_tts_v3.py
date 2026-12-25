@@ -50,7 +50,7 @@ CHATTERBOX_COMMIT = "ab55923c27757c90cfcc407baa57dc25a7d25217"
 
 # Modal setup
 image = (
-    modal.Image.debian_slim(python_version="3.10")
+    modal.Image.debian_slim(python_version="3.13")
     .apt_install("git")
     .uv_pip_install(
         f"chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@{CHATTERBOX_COMMIT}",
