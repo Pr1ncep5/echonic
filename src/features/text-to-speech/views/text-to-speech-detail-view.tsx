@@ -9,6 +9,7 @@ import {
   TextToSpeechForm,
   type TTSFormValues,
 } from "@/features/text-to-speech/components/text-to-speech-form";
+import { TEMPERATURE_MIN } from "@/features/text-to-speech/data/constants";
 import { TTSVoicesProvider } from "../contexts/tts-voices-context";
 import { GenerationPlayer } from "../components/generation-player";
 import { PreviewArea } from "../components/preview-area";
@@ -39,7 +40,8 @@ export function TextToSpeechDetailView({ generationId }: { generationId: string 
   const defaultValues: TTSFormValues = {
     text: data.text,
     voiceId: resolvedVoiceId,
-    temperature: data.temperature,
+    // Older Generations may have been made with less.
+    temperature: Math.max(data.temperature, TEMPERATURE_MIN),
     topP: data.topP,
     topK: data.topK,
     repetitionPenalty: data.repetitionPenalty,

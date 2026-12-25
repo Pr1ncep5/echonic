@@ -4,7 +4,11 @@ import { and, desc, eq, getTableColumns, lt, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { generation } from "@/db/schema";
-import { GENERATIONS_PAGE_SIZE, TEXT_MAX_LENGTH } from "@/features/text-to-speech/data/constants";
+import {
+  GENERATIONS_PAGE_SIZE,
+  TEMPERATURE_MIN,
+  TEXT_MAX_LENGTH,
+} from "@/features/text-to-speech/data/constants";
 import { isInfrastructureError, toTRPCError } from "@/features/text-to-speech/domain/errors";
 import { deleteGenerationWorkflow } from "@/features/text-to-speech/workflows/delete-generation-workflow";
 import { generateAudioWorkflow } from "@/features/text-to-speech/workflows/generate-workflow";
@@ -90,7 +94,7 @@ export const generationsRouter = createTRPCRouter({
       z.object({
         text: z.string().min(1).max(TEXT_MAX_LENGTH),
         voiceId: z.string().min(1),
-        temperature: z.number().min(0).max(2).default(0.8),
+        temperature: z.number().min(TEMPERATURE_MIN).max(2).default(0.8),
         topP: z.number().min(0).max(1).default(0.95),
         topK: z.number().min(1).max(10000).default(1000),
         repetitionPenalty: z.number().min(1).max(2).default(1.2),

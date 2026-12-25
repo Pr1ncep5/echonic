@@ -40,6 +40,9 @@ image = modal.Image.debian_slim(python_version="3.10").uv_pip_install(
 )
 app = modal.App("chatterbox-tts", image=image)
 
+# At 0.3 and lower Turbo can speak up to 30 seconds of nonsense. 0 it skips, as if it were 1.
+MIN_TEMPERATURE = 0.5
+
 with image.imports():
     import io
     from pathlib import Path
@@ -155,6 +158,7 @@ class Chatterbox:
         repetition_penalty: float = 1.2,
         norm_loudness: bool = True,
     ):
+        temperature = max(temperature, MIN_TEMPERATURE)
         wav = self.model.generate(
             prompt,
             audio_prompt_path=audio_prompt_path,

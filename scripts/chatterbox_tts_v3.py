@@ -63,6 +63,10 @@ image = (
 # takes over.
 app = modal.App("chatterbox-tts-v3", image=image)
 
+# At 0.3 and lower Turbo can speak up to 30 seconds of nonsense. 0 it skips, as if it were 1,
+# and Multilingual divides by it, which crashes the GPU for every request that follows.
+MIN_TEMPERATURE = 0.5
+
 # Multilingual stops after 1000 speech tokens (about 40 seconds) however long the text is,
 # so longer text is spoken in chunks that are joined afterwards. Chinese, Japanese and
 # Korean say far more per character.
@@ -239,6 +243,7 @@ class Chatterbox:
         exaggeration: float = 0.5,
         cfg_weight: float = 0.5,
     ):
+        temperature = max(temperature, MIN_TEMPERATURE)
         with self.lock:
             if language == "en":
                 sample_rate = self.turbo.sr
