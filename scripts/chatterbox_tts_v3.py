@@ -2,6 +2,7 @@
 
 import os
 import re
+from pathlib import Path
 
 import modal
 
@@ -106,10 +107,22 @@ def split_into_chunks(text: str, limit: int) -> list[str]:
     return chunks
 
 
+class VoiceNotFoundError(Exception):
+    pass
+
+
+def find_voice(voice_key: str) -> str:
+    """The path of a Voice's sample. Refuses keys that lead out of the bucket, such as "../"."""
+    bucket = Path(R2_MOUNT_PATH).resolve()
+    path = (bucket / voice_key).resolve()
+    if not path.is_relative_to(bucket) or not path.is_file():
+        raise VoiceNotFoundError(f"Voice not found at '{voice_key}'")
+    return str(path)
+
+
 with image.imports():
     import io
     import threading
-    from pathlib import Path
     from typing import Literal
 
     import torch
@@ -199,17 +212,10 @@ class Chatterbox:
 
         @web_app.post("/generate", responses={200: {"content": {"audio/wav": {}}}})
         def generate_speech(request: TTSRequest):
-            voice_path = Path(R2_MOUNT_PATH) / request.voice_key
-            if not voice_path.exists():
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Voice not found at '{request.voice_key}'",
-                )
-
             try:
                 audio_bytes = self.generate.local(
                     request.prompt,
-                    str(voice_path),
+                    request.voice_key,
                     request.temperature,
                     request.top_p,
                     request.top_k,
@@ -223,6 +229,8 @@ class Chatterbox:
                     io.BytesIO(audio_bytes),
                     media_type="audio/wav",
                 )
+            except VoiceNotFoundError as e:
+                raise HTTPException(status_code=400, detail=str(e))
             except Exception as e:
                 raise HTTPException(
                     status_code=500,
@@ -235,7 +243,7 @@ class Chatterbox:
     def generate(
         self,
         prompt: str,
-        audio_prompt_path: str,
+        voice_key: str,
         temperature: float = 0.8,
         top_p: float = 0.95,
         top_k: int = 1000,
@@ -245,6 +253,7 @@ class Chatterbox:
         exaggeration: float = 0.5,
         cfg_weight: float = 0.5,
     ):
+        audio_prompt_path = find_voice(voice_key)
         temperature = max(temperature, MIN_TEMPERATURE)
         with self.lock:
             if language == "en":
@@ -308,10 +317,9 @@ def test(
     import pathlib
 
     chatterbox = Chatterbox()
-    audio_prompt_path = f"{R2_MOUNT_PATH}/{voice_key}"
     audio_bytes = chatterbox.generate.remote(
         prompt=prompt,
-        audio_prompt_path=audio_prompt_path,
+        voice_key=voice_key,
         temperature=temperature,
         top_p=top_p,
         top_k=top_k,

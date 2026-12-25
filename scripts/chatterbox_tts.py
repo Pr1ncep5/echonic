@@ -1,6 +1,7 @@
 """Chatterbox TTS API - Text-to-speech with voice cloning on Modal."""
 
 import os
+from pathlib import Path
 
 import modal
 
@@ -44,10 +45,23 @@ app = modal.App("chatterbox-tts", image=image)
 # At 0.3 and lower Turbo can speak up to 30 seconds of nonsense. 0 it skips, as if it were 1.
 MIN_TEMPERATURE = 0.5
 
+
+class VoiceNotFoundError(Exception):
+    pass
+
+
+def find_voice(voice_key: str) -> str:
+    """The path of a Voice's sample. Refuses keys that lead out of the bucket, such as "../"."""
+    bucket = Path(R2_MOUNT_PATH).resolve()
+    path = (bucket / voice_key).resolve()
+    if not path.is_relative_to(bucket) or not path.is_file():
+        raise VoiceNotFoundError(f"Voice not found at '{voice_key}'")
+    return str(path)
+
+
 with image.imports():
     import io
     import threading
-    from pathlib import Path
 
     import torchaudio as ta
     from chatterbox.tts_turbo import ChatterboxTurboTTS
@@ -125,17 +139,10 @@ class Chatterbox:
 
         @web_app.post("/generate", responses={200: {"content": {"audio/wav": {}}}})
         def generate_speech(request: TTSRequest):
-            voice_path = Path(R2_MOUNT_PATH) / request.voice_key
-            if not voice_path.exists():
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Voice not found at '{request.voice_key}'",
-                )
-
             try:
                 audio_bytes = self.generate.local(
                     request.prompt,
-                    str(voice_path),
+                    request.voice_key,
                     request.temperature,
                     request.top_p,
                     request.top_k,
@@ -146,6 +153,8 @@ class Chatterbox:
                     io.BytesIO(audio_bytes),
                     media_type="audio/wav",
                 )
+            except VoiceNotFoundError as e:
+                raise HTTPException(status_code=400, detail=str(e))
             except Exception as e:
                 raise HTTPException(
                     status_code=500,
@@ -158,13 +167,14 @@ class Chatterbox:
     def generate(
         self,
         prompt: str,
-        audio_prompt_path: str,
+        voice_key: str,
         temperature: float = 0.8,
         top_p: float = 0.95,
         top_k: int = 1000,
         repetition_penalty: float = 1.2,
         norm_loudness: bool = True,
     ):
+        audio_prompt_path = find_voice(voice_key)
         temperature = max(temperature, MIN_TEMPERATURE)
         with self.lock:
             wav = self.model.generate(
@@ -197,10 +207,9 @@ def test(
     import pathlib
 
     chatterbox = Chatterbox()
-    audio_prompt_path = f"{R2_MOUNT_PATH}/{voice_key}"
     audio_bytes = chatterbox.generate.remote(
         prompt=prompt,
-        audio_prompt_path=audio_prompt_path,
+        voice_key=voice_key,
         temperature=temperature,
         top_p=top_p,
         top_k=top_k,
