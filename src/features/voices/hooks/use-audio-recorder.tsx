@@ -3,12 +3,20 @@ import type RecordRTCType from "recordrtc";
 import WaveSurfer from "wavesurfer.js";
 import RecordPlugin from "wavesurfer.js/dist/plugins/record.esm.js";
 
+import { readThemeColor, subscribeToThemeClass } from "@/lib/theme-color";
+
+function waveformColor() {
+  return readThemeColor("--muted-foreground") || "#71717a";
+}
+
 export function useAudioRecorder() {
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
-  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Set from the click on Record until cleanup. Starting waits for the permission prompt, and
+  // by the time it is answered the Member may have left or cancelled.
+  const sessionRef = useRef<symbol | null>(null);
   const recorderRef = useRef<RecordRTCType | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -28,6 +36,7 @@ export function useAudioRecorder() {
   }, []);
 
   const cleanup = useCallback(() => {
+    sessionRef.current = null;
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -43,12 +52,15 @@ export function useAudioRecorder() {
     destroyWaveSurfer();
   }, [destroyWaveSurfer]);
 
+  // Leaving in the middle of a recording must turn the microphone off.
+  useEffect(() => cleanup, [cleanup]);
+
   useEffect(() => {
     if (!isRecording || !containerRef.current || !streamRef.current) return;
 
     const ws = WaveSurfer.create({
       container: containerRef.current,
-      waveColor: "hsl(var(--foreground) / 0.5)",
+      waveColor: waveformColor(),
       height: 144,
       barWidth: 1,
       barGap: 2,
@@ -70,23 +82,37 @@ export function useAudioRecorder() {
     const handle = record.renderMicStream(streamRef.current);
     micStreamRef.current = handle;
 
+    const stopFollowingTheme = subscribeToThemeClass(() =>
+      ws.setOptions({ waveColor: waveformColor() }),
+    );
+
     return () => {
+      stopFollowingTheme();
       destroyWaveSurfer();
     };
   }, [isRecording, destroyWaveSurfer]);
 
   const startRecording = useCallback(async () => {
+    if (sessionRef.current) return;
+    const session = Symbol("recording");
+    sessionRef.current = session;
+
     try {
       setError(null);
-      setAudioBlob(null);
       setElapsedTime(0);
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
       });
+      if (sessionRef.current !== session) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
 
       const { default: RecordRTC, StereoAudioRecorder } = await import("recordrtc");
+      // Cleanup has already stopped the stream in this case.
+      if (sessionRef.current !== session) return;
 
       const recorder = new RecordRTC(stream, {
         recorderType: StereoAudioRecorder,
@@ -104,6 +130,7 @@ export function useAudioRecorder() {
         setElapsedTime((Date.now() - startTime) / 1000);
       }, 100);
     } catch (err) {
+      if (sessionRef.current !== session) return;
       cleanup();
 
       if (err instanceof DOMException && err.name === "NotAllowedError") {
@@ -122,8 +149,10 @@ export function useAudioRecorder() {
       if (!recorder) return;
 
       recorder.stopRecording(() => {
+        // Left while the recording was being finished: the recorder is already destroyed.
+        if (recorderRef.current !== recorder) return;
+
         const blob = recorder.getBlob();
-        setAudioBlob(blob);
         setIsRecording(false);
         cleanup();
         onBlob?.(blob);
@@ -136,14 +165,12 @@ export function useAudioRecorder() {
     cleanup();
     setIsRecording(false);
     setElapsedTime(0);
-    setAudioBlob(null);
     setError(null);
   }, [cleanup]);
 
   return {
     isRecording,
     elapsedTime,
-    audioBlob,
     containerRef,
     error,
     startRecording,

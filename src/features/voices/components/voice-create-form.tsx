@@ -1,39 +1,18 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { useForm } from "@tanstack/react-form";
-import { useDropzone } from "react-dropzone";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  AudioLines,
-  FolderOpen,
-  X,
-  FileAudio,
-  Upload,
-  Mic,
-  Tag,
-  Play,
-  Pause,
-  Check,
-  ChevronsUpDown,
-  Globe,
-  Layers,
-  AlignLeft,
-} from "lucide-react";
-import locales from "locale-codes";
+import { AlignLeft, Layers, Tag } from "lucide-react";
 
-import { cn, formatFileSize } from "@/lib/utils";
-import { useAudioPlayback } from "@/hooks/use-audio-playback";
-import { useTRPC } from "@/trpc/client";
+import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError } from "@/components/ui/field";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -41,34 +20,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import { VOICE_CATEGORIES, VOICE_CATEGORY_LABELS } from "@/features/voices/data/voice-categories";
-import { VoiceRecorder } from "@/features/voices/components/voice-recorder";
+import { LanguageCombobox } from "@/features/voices/components/language-combobox";
+import { SampleInput } from "@/features/voices/components/sample-input";
+import { CreateVoiceRequestError, useCreateVoice } from "@/features/voices/hooks/use-create-voice";
 import {
-  MAX_UPLOAD_SIZE_BYTES,
   VOICE_DESCRIPTION_MAX_LENGTH,
   VOICE_NAME_MAX_LENGTH,
 } from "@/features/voices/data/upload-limits";
-
-const LANGUAGE_OPTIONS = locales.all
-  .filter((l) => l.tag && l.tag.includes("-") && l.name)
-  .map((l) => ({
-    value: l.tag,
-    label: l.location ? `${l.name} (${l.location})` : l.name,
-  }));
-
-const createVoiceErrorSchema = z.object({
-  error: z.string().optional(),
-  code: z.string().optional(),
-});
 
 const voiceCreateFormSchema = z.object({
   name: z
@@ -93,150 +52,6 @@ const voiceCreateFormSchema = z.object({
 
 type VoiceCreateFormValues = z.input<typeof voiceCreateFormSchema>;
 
-function FileDropzone({
-  file,
-  onFileChange,
-  isInvalid,
-}: {
-  file: File | null;
-  onFileChange: (file: File | null) => void;
-  isInvalid?: boolean;
-}) {
-  const { isPlaying, togglePlay } = useAudioPlayback(file);
-
-  const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
-    accept: { "audio/*": [] },
-    maxSize: MAX_UPLOAD_SIZE_BYTES,
-    multiple: false,
-    onDrop: (acceptedFiles) => {
-      if (acceptedFiles.length > 0) {
-        onFileChange(acceptedFiles[0]);
-      }
-    },
-  });
-
-  if (file) {
-    return (
-      <div className="flex items-center gap-3 rounded-xl border p-4">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-muted">
-          <FileAudio className="size-5 text-muted-foreground" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{file.name}</p>
-          <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
-        </div>
-
-        <Button type="button" variant="ghost" size="icon-sm" onClick={togglePlay}>
-          {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={() => onFileChange(null)}>
-          <X className="size-4" />
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      {...getRootProps()}
-      className={cn(
-        "flex cursor-pointer flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl border px-6 py-10 transition-colors",
-        isDragReject || isInvalid ? "border-destructive" : isDragActive ? "border-primary" : "",
-      )}
-    >
-      <input {...getInputProps()} />
-      <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
-        <AudioLines className="size-5 text-muted-foreground" />
-      </div>
-
-      <div className="flex flex-col items-center gap-1.5">
-        <p className="text-base font-semibold tracking-tight">Upload your audio file</p>
-
-        <p className="text-center text-sm text-muted-foreground">
-          Supports all audio formats, max size 20MB
-        </p>
-      </div>
-
-      <Button type="button" variant="outline" size="sm">
-        <FolderOpen className="size-3.5" />
-        Upload file
-      </Button>
-    </div>
-  );
-}
-
-function LanguageCombobox({
-  value,
-  onChange,
-  isInvalid,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  isInvalid?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-
-  const selectedLabel = LANGUAGE_OPTIONS.find((l) => l.value === value)?.label ?? "";
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          // Button-triggered popover is the standard (shadcn) combobox pattern
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-          role="combobox"
-          aria-controls={listId}
-          aria-expanded={open}
-          aria-invalid={isInvalid}
-          className={cn(
-            "h-9 w-full justify-between font-normal",
-            !value && "text-muted-foreground",
-          )}
-        >
-          <div className="flex items-center gap-2 truncate">
-            <Globe className="size-4 shrink-0 text-muted-foreground" />
-            {value ? selectedLabel : "Select language..."}
-          </div>
-          <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-
-      <PopoverContent id={listId} className="w-(--radix-popover-trigger-width) p-0">
-        <Command>
-          <CommandInput placeholder="Search language..." />
-          <CommandList>
-            <CommandEmpty>No language found.</CommandEmpty>
-            <CommandGroup>
-              {LANGUAGE_OPTIONS.map((lang) => (
-                <CommandItem
-                  key={lang.value}
-                  value={lang.label}
-                  onSelect={() => {
-                    onChange(lang.value);
-                    setOpen(false);
-                  }}
-                >
-                  {lang.label}
-                  <Check
-                    className={cn(
-                      "ml-auto size-4",
-                      value === lang.value ? "opacity-100" : "opacity-0",
-                    )}
-                  />
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 interface VoiceCreateFormProps {
   scrollable?: boolean;
   footer?: (submit: React.ReactNode) => React.ReactNode;
@@ -244,61 +59,9 @@ interface VoiceCreateFormProps {
   onError?: (message: string, code?: string) => void;
 }
 
-class CreateVoiceRequestError extends Error {
-  constructor(
-    message: string,
-    readonly code?: string,
-  ) {
-    super(message);
-  }
-}
-
 export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateFormProps) {
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
-
-  const createMutation = useMutation({
-    mutationFn: async ({
-      name,
-      file,
-      category,
-      language,
-      description,
-    }: {
-      name: string;
-      file: File;
-      category: string;
-      language: string;
-      description?: string;
-    }) => {
-      const params = new URLSearchParams({
-        name,
-        category,
-        language,
-        // Only sent after the form's consent checkbox has been ticked.
-        consent: "true",
-      });
-      if (description) {
-        params.set("description", description);
-      }
-
-      const response = await fetch(`/api/voices/create?${params.toString()}`, {
-        method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-
-      if (!response.ok) {
-        const body = createVoiceErrorSchema.safeParse(await response.json().catch(() => null));
-        throw new CreateVoiceRequestError(
-          body.data?.error ?? "Failed to create voice",
-          body.data?.code,
-        );
-      }
-
-      return response.json();
-    },
-  });
+  const [isTrimming, setIsTrimming] = useState(false);
+  const createVoice = useCreateVoice();
 
   const defaultValues: VoiceCreateFormValues = {
     name: "",
@@ -318,7 +81,7 @@ export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateForm
       if (!value.file) return;
 
       try {
-        await createMutation.mutateAsync({
+        await createVoice.mutateAsync({
           name: value.name,
           file: value.file,
           category: value.category,
@@ -327,9 +90,6 @@ export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateForm
         });
 
         toast.success("Voice created successfully!");
-        queryClient.invalidateQueries({
-          queryKey: trpc.voices.getAll.queryKey(),
-        });
         form.reset();
       } catch (error) {
         const message = error instanceof Error ? error.message : "Failed to create voice";
@@ -361,38 +121,21 @@ export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateForm
         <form.Field name="file">
           {(field) => {
             const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+            const handleFileChange = (file: File | null) => {
+              // The trim editor belongs to the sample it was opened on.
+              setIsTrimming(false);
+              field.handleChange(file);
+            };
 
             return (
               <Field data-invalid={isInvalid}>
-                <Tabs defaultValue="upload">
-                  <TabsList className="h-11! w-full">
-                    <TabsTrigger value="upload">
-                      <Upload className="size-3.5" />
-                      Upload
-                    </TabsTrigger>
-
-                    <TabsTrigger value="record">
-                      <Mic className="size-3.5" />
-                      Record
-                    </TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent value="upload">
-                    <FileDropzone
-                      file={field.state.value}
-                      onFileChange={field.handleChange}
-                      isInvalid={isInvalid}
-                    />
-                  </TabsContent>
-
-                  <TabsContent value="record">
-                    <VoiceRecorder
-                      file={field.state.value}
-                      onFileChange={field.handleChange}
-                      isInvalid={isInvalid}
-                    />
-                  </TabsContent>
-                </Tabs>
+                <SampleInput
+                  file={field.state.value}
+                  onFileChange={handleFileChange}
+                  isInvalid={isInvalid}
+                  isTrimming={isTrimming}
+                  onTrimmingChange={setIsTrimming}
+                />
                 {isInvalid && <FieldError errors={field.state.meta.errors} />}
               </Field>
             );
@@ -534,8 +277,12 @@ export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateForm
         >
           {({ isSubmitting }) => {
             const submitButton = (
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Creating..." : "Create voice"}
+              <Button type="submit" disabled={isSubmitting || isTrimming}>
+                {isSubmitting
+                  ? "Creating..."
+                  : isTrimming
+                    ? "Finish trimming first"
+                    : "Create voice"}
               </Button>
             );
 
