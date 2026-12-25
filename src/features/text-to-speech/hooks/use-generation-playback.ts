@@ -12,6 +12,7 @@ const EVENTS = [
   "ended",
   "timeupdate",
   "durationchange",
+  "ratechange",
   "loadstart",
   "error",
 ] as const;
@@ -24,6 +25,7 @@ export function useGenerationPlayback(url: string) {
   const [currentTime, setCurrentTime] = useState(0);
   // 0 until known.
   const [duration, setDuration] = useState(0);
+  const [speed, setSpeed] = useState(1);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -34,6 +36,7 @@ export function useGenerationPlayback(url: string) {
       setFailed(audio.error !== null);
       setCurrentTime(audio.currentTime);
       setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+      setSpeed(audio.playbackRate);
     };
     const handlePlay = () => claimPlayback(audio);
     const handleError = () => {
@@ -92,5 +95,20 @@ export function useGenerationPlayback(url: string) {
     setCurrentTime(audio.currentTime);
   }, []);
 
-  return { audioRef, isPlaying, failed, currentTime, duration, togglePlay, seekTo };
+  const changeSpeed = useCallback((next: number) => {
+    // Comes back as "ratechange", like every other change of the element.
+    if (audioRef.current) audioRef.current.playbackRate = next;
+  }, []);
+
+  return {
+    audioRef,
+    isPlaying,
+    failed,
+    currentTime,
+    duration,
+    speed,
+    togglePlay,
+    seekTo,
+    changeSpeed,
+  };
 }

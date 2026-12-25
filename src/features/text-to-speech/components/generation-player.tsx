@@ -12,6 +12,7 @@ import { useAudioPeaks } from "../hooks/use-audio-peaks";
 import { useGenerationPlayback } from "../hooks/use-generation-playback";
 import { downloadGeneration } from "../lib/download-generation";
 import { GenerationWaveform } from "./generation-waveform";
+import { PlaybackSpeed } from "./playback-speed";
 import { SeekBar } from "./seek-bar";
 
 const SKIP_SECONDS = 10;
@@ -26,8 +27,17 @@ export function GenerationPlayer({
   voice: { id?: string; name: string };
   text: string;
 }) {
-  const { audioRef, isPlaying, failed, currentTime, duration, togglePlay, seekTo } =
-    useGenerationPlayback(audioUrl);
+  const {
+    audioRef,
+    isPlaying,
+    failed,
+    currentTime,
+    duration,
+    speed,
+    togglePlay,
+    seekTo,
+    changeSpeed,
+  } = useGenerationPlayback(audioUrl);
   const isMobile = useIsMobile();
   const { data: peaks, isPending } = useAudioPeaks(audioUrl, {
     // `isMobile` is false on a phone too until the page has hydrated. The duration is only known
@@ -124,7 +134,8 @@ export function GenerationPlayer({
           </Button>
         </div>
 
-        <div className="hidden justify-end lg:flex">
+        <div className="hidden items-center justify-end gap-2 lg:flex">
+          <PlaybackSpeed speed={speed} onChange={changeSpeed} />
           <Button size="sm" onClick={download}>
             <Download className="size-4" />
             Download
@@ -149,6 +160,7 @@ export function GenerationPlayer({
               </div>
             </SeekBar>
             {formatDuration(duration)}
+            <PlaybackSpeed speed={speed} onChange={changeSpeed} />
           </div>
         )}
       </div>
