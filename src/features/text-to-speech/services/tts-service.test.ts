@@ -77,11 +77,12 @@ describe("generateSpeech", () => {
     expect(chatterboxPost).toHaveBeenCalledTimes(2);
   });
 
-  it("fails with a timeout when Chatterbox does not answer in time", async () => {
+  it("fails with a timeout, without another try, when Chatterbox does not answer in time", async () => {
     chatterboxPost.mockImplementation(() => new Promise(() => {}));
 
-    const error = await Effect.runPromise(Effect.flip(speak({ timeoutMs: 20, maxRetries: 0 })));
+    const error = await Effect.runPromise(Effect.flip(speak({ timeoutMs: 20, maxRetries: 1 })));
 
     expect(error).toBeInstanceOf(TtsTimeoutError);
+    expect(chatterboxPost).toHaveBeenCalledTimes(1);
   });
 });

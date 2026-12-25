@@ -21,8 +21,14 @@ export interface GenerateSpeechOptions {
   readonly normLoudness?: boolean;
 }
 
+/**
+ * Covers the longest text (about 2 minutes) after a cold start of the GPU (about 1). Must stay
+ * below the `maxDuration` of the tRPC route, or the platform stops the request first.
+ */
+const TIMEOUT_MS = 240_000;
+
 export interface TtsServiceConfig {
-  /** Timeout in milliseconds for the AI inference call. Defaults to 45 seconds (to cover GPU cold starts). */
+  /** The longest all attempts together may take, in milliseconds. */
   readonly timeoutMs?: number;
   /** Number of retry attempts on transient network or server errors. Defaults to 2. */
   readonly maxRetries?: number;
@@ -32,14 +38,14 @@ export interface TtsServiceConfig {
  * Executes text-to-speech generation via the Chatterbox microservice.
  * Wrapped in an Effect that provides:
  * 1. Strict typed errors (TtsInferenceError, TtsTimeoutError).
- * 2. Protection against GPU cold starts via timeout cancellation.
+ * 2. One time limit for all attempts, long enough for a GPU cold start.
  * 3. Automatic retries with exponential backoff on transient network drops.
  */
 export function generateSpeech(
   options: GenerateSpeechOptions,
   config?: TtsServiceConfig,
 ): Effect.Effect<Buffer, TtsInferenceError | TtsTimeoutError> {
-  const timeoutMs = config?.timeoutMs ?? 45_000;
+  const timeoutMs = config?.timeoutMs ?? TIMEOUT_MS;
   const maxRetries = config?.maxRetries ?? 2;
 
   // Single inference request attempt
@@ -87,16 +93,16 @@ export function generateSpeech(
   );
 
   return singleAttempt.pipe(
-    // Enforce an upper bound on each attempt (e.g. 45s)
-    Effect.timeoutOrElse({
-      duration: `${timeoutMs} millis`,
-      orElse: () => Effect.fail(new TtsTimeoutError({ timeoutMs })),
-    }),
     // Retry transient failures with backoff; client errors (4xx) are not retried
     Effect.retry({
       schedule: retrySchedule,
-      while: (error) =>
-        error._tag === "TtsTimeout" || error.status === undefined || error.status >= 500,
+      while: (error) => error.status === undefined || error.status >= 500,
+    }),
+    // Around the retries: after a timeout the server is still busy with the first attempt, and
+    // a second one would only wait behind it.
+    Effect.timeoutOrElse({
+      duration: `${timeoutMs} millis`,
+      orElse: () => Effect.fail(new TtsTimeoutError({ timeoutMs })),
     }),
   );
 }
