@@ -82,7 +82,7 @@ export function SampleTrimEditor({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" size="sm" disabled={isTrimming} onClick={onCancel}>
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
             Cancel
           </Button>
           <Button type="button" size="sm" disabled={!isReady || isTrimming} onClick={apply}>

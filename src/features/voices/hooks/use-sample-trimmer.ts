@@ -111,7 +111,10 @@ export function useSampleTrimmer(file: File) {
     }
   }, []);
 
-  /** The selected stretch as a new mono WAV file, or null if the audio cannot be decoded. */
+  /**
+   * The selected stretch as a new mono WAV file. Null if the audio cannot be decoded, or if the
+   * editor was closed in the meantime.
+   */
   const trim = useCallback(async (): Promise<File | null> => {
     const region = regionRef.current;
     if (!region) return null;
@@ -125,6 +128,9 @@ export function useSampleTrimmer(file: File) {
       const audio = await new OfflineAudioContext(1, 1, TRIMMED_SAMPLE_RATE).decodeAudioData(
         await file.arrayBuffer(),
       );
+      // Closed while decoding: the Member may have removed or replaced this sample since.
+      if (regionRef.current !== region) return null;
+
       const channels = Array.from({ length: audio.numberOfChannels }, (_, index) =>
         audio.getChannelData(index),
       );
