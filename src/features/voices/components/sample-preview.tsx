@@ -1,13 +1,16 @@
 "use client";
 
-import { FileAudio, Pause, Play, X } from "lucide-react";
+import { useState } from "react";
+import { FileAudio, Pause, Play, Scissors, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useAudioDuration } from "@/hooks/use-audio-duration";
 import { useAudioPlayback } from "@/hooks/use-audio-playback";
 import { formatDuration, formatFileSize } from "@/lib/utils";
 
-/** The chosen sample for Voice cloning: listen to it or remove it. */
+import { SampleTrimEditor } from "./sample-trim-editor";
+
+/** The chosen sample for Voice cloning: listen to it, trim it, or remove it. */
 export function SamplePreview({
   file,
   onFileChange,
@@ -17,6 +20,13 @@ export function SamplePreview({
 }) {
   const { isPlaying, togglePlay } = useAudioPlayback(file);
   const duration = useAudioDuration(file);
+  const [isTrimming, setIsTrimming] = useState(false);
+
+  const toggleTrimming = () => {
+    // The trim editor has a player of its own.
+    if (isPlaying) togglePlay();
+    setIsTrimming((open) => !open);
+  };
 
   return (
     <div className="overflow-hidden rounded-xl border">
@@ -38,9 +48,20 @@ export function SamplePreview({
           variant="ghost"
           size="icon-sm"
           onClick={togglePlay}
+          disabled={isTrimming}
           aria-label={isPlaying ? "Pause sample" : "Play sample"}
         >
           {isPlaying ? <Pause /> : <Play />}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={toggleTrimming}
+          aria-label="Trim sample"
+          aria-expanded={isTrimming}
+        >
+          <Scissors />
         </Button>
         <Button
           type="button"
@@ -52,6 +73,17 @@ export function SamplePreview({
           <X />
         </Button>
       </div>
+
+      {isTrimming && (
+        <SampleTrimEditor
+          file={file}
+          onApply={(trimmed) => {
+            onFileChange(trimmed);
+            setIsTrimming(false);
+          }}
+          onCancel={() => setIsTrimming(false)}
+        />
+      )}
     </div>
   );
 }
