@@ -5,7 +5,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 
 import type { AppRouter } from "@/trpc/routers/_app";
 
-type TTSVoiceItem = inferRouterOutputs<AppRouter>["voices"]["getAll"]["custom"][number];
+export type TTSVoiceItem = inferRouterOutputs<AppRouter>["voices"]["getAll"]["custom"][number];
 
 interface TTSVoicesContextValue {
   customVoices: TTSVoiceItem[];

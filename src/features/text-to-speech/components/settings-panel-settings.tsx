@@ -13,7 +13,7 @@ import {
   defaultTTSValues,
   ttsFormOptions,
 } from "@/features/text-to-speech/components/text-to-speech-form";
-import { VoiceSelector } from "@/features/text-to-speech/components/voice-selector";
+import { VoicePicker } from "@/features/text-to-speech/components/voice-picker";
 
 export function SettingsPanelSettings() {
   const form = useTypedAppFormContext(ttsFormOptions);
@@ -31,7 +31,7 @@ export function SettingsPanelSettings() {
   return (
     <>
       <div className="border-b border-dashed p-4">
-        <VoiceSelector />
+        <VoicePicker />
       </div>
 
       <div className="flex-1 p-4">
