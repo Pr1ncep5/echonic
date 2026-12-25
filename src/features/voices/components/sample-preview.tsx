@@ -22,12 +22,12 @@ export function SamplePreview({
   isTrimming: boolean;
   onTrimmingChange: (isTrimming: boolean) => void;
 }) {
-  const { isPlaying, togglePlay } = useAudioPlayback(file);
+  const { isPlaying, isLoading, togglePlay } = useAudioPlayback(file);
   const duration = useAudioDuration(file);
 
   const toggleTrimming = () => {
-    // The trim editor has a player of its own.
-    if (isPlaying) togglePlay();
+    // The trim editor has a player of its own. Also stops a sample that is about to play.
+    if (isPlaying || isLoading) togglePlay();
     onTrimmingChange(!isTrimming);
   };
 
