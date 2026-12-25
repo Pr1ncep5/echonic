@@ -12,6 +12,7 @@ import {
   RECOMMENDED_SAMPLE_SECONDS,
 } from "../data/upload-limits";
 import { encodeWav, maxWavSeconds, sliceToMono } from "../lib/encode-wav";
+import type { SampleSelection, SelectionLimits } from "../lib/sample-selection";
 
 /** The same rate the recorder uses. */
 const TRIMMED_SAMPLE_RATE = 44_100;
@@ -37,7 +38,8 @@ export function useSampleTrimmer(file: File) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isTrimming, setIsTrimming] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [selection, setSelection] = useState<SampleSelection>({ start: 0, end: 0 });
+  const [limits, setLimits] = useState<SelectionLimits | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -58,18 +60,21 @@ export function useSampleTrimmer(file: File) {
 
     waveSurfer.on("decode", (length) => {
       const end = Math.min(length, RECOMMENDED_SAMPLE_SECONDS);
+      // Shorter cannot be cloned; longer would not fit the upload limit as a WAV.
+      const minLength = Math.min(length, MIN_AUDIO_DURATION_SECONDS);
+      const maxLength = maxWavSeconds(MAX_UPLOAD_SIZE_BYTES, TRIMMED_SAMPLE_RATE);
       regionRef.current = regions.addRegion({
         start: 0,
         end,
-        // Shorter cannot be cloned; longer would not fit the upload limit as a WAV.
-        minLength: Math.min(length, MIN_AUDIO_DURATION_SECONDS),
-        maxLength: maxWavSeconds(MAX_UPLOAD_SIZE_BYTES, TRIMMED_SAMPLE_RATE),
+        minLength,
+        maxLength,
         // Regions are elements, not canvas, so they can use the token directly.
         color: "color-mix(in oklab, var(--primary) 22%, transparent)",
         drag: true,
         resize: true,
       });
       setSelection({ start: 0, end });
+      setLimits({ duration: length, minLength, maxLength });
       setIsReady(true);
     });
     const stopFollowingRegion = regions.on("region-update", (region) =>
@@ -98,6 +103,13 @@ export function useSampleTrimmer(file: File) {
       waveSurfer.destroy();
     };
   }, [file]);
+
+  /** Selects another stretch. The caller keeps it within `limits`. */
+  const select = useCallback((next: SampleSelection) => {
+    // Does not emit "region-update", which is only for the pointer.
+    regionRef.current?.setOptions(next);
+    setSelection(next);
+  }, []);
 
   /** Plays the selected stretch from its start, or stops it. */
   const toggleSelectionPlayback = useCallback(() => {
@@ -155,6 +167,8 @@ export function useSampleTrimmer(file: File) {
     isTrimming,
     failed,
     selection,
+    limits,
+    select,
     toggleSelectionPlayback,
     trim,
   };

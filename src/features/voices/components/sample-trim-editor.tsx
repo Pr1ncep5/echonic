@@ -8,6 +8,7 @@ import { cn, formatDuration } from "@/lib/utils";
 
 import { MIN_AUDIO_DURATION_SECONDS, RECOMMENDED_SAMPLE_SECONDS } from "../data/upload-limits";
 import { useSampleTrimmer } from "../hooks/use-sample-trimmer";
+import { SampleSelectionSliders } from "./sample-selection-sliders";
 
 /** Lets the Member cut a sample down to its best stretch before a Voice is cloned from it. */
 export function SampleTrimEditor({
@@ -26,6 +27,8 @@ export function SampleTrimEditor({
     isTrimming,
     failed,
     selection,
+    limits,
+    select,
     toggleSelectionPlayback,
     trim,
   } = useSampleTrimmer(file);
@@ -53,11 +56,18 @@ export function SampleTrimEditor({
       <div className="relative h-24">
         {!isReady && <Skeleton className="absolute inset-0" />}
         <div ref={containerRef} className={cn("h-24", !isReady && "opacity-0")} />
+        {limits && (
+          <SampleSelectionSliders selection={selection} limits={limits} onSelect={select} />
+        )}
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Drag the highlighted stretch or its edges. {MIN_AUDIO_DURATION_SECONDS} to{" "}
-        {RECOMMENDED_SAMPLE_SECONDS} seconds of one clear speaker works best.
+        Drag the highlighted stretch or its edges
+        <span className="pointer-coarse:hidden">
+          , or Tab to it and use the arrow keys (Shift for finer steps)
+        </span>
+        . {MIN_AUDIO_DURATION_SECONDS} to {RECOMMENDED_SAMPLE_SECONDS} seconds of one clear speaker
+        works best.
       </p>
 
       <div className="flex items-center justify-between gap-2">
@@ -73,7 +83,8 @@ export function SampleTrimEditor({
           >
             {isPlaying ? <Pause /> : <Play />}
           </Button>
-          <output className="text-sm tabular-nums">
+          {/* Not announced: the sliders already say the same. */}
+          <output className="text-sm tabular-nums" aria-live="off">
             {formatDuration(selection.start)} – {formatDuration(selection.end)}
             <span className="text-muted-foreground">
               &nbsp;({Math.round(selection.end - selection.start)} s)
