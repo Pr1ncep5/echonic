@@ -3,6 +3,12 @@ import type RecordRTCType from "recordrtc";
 import WaveSurfer from "wavesurfer.js";
 import RecordPlugin from "wavesurfer.js/dist/plugins/record.esm.js";
 
+import { readThemeColor, subscribeToThemeClass } from "@/lib/theme-color";
+
+function waveformColor() {
+  return readThemeColor("--muted-foreground") || "#71717a";
+}
+
 export function useAudioRecorder() {
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -54,7 +60,7 @@ export function useAudioRecorder() {
 
     const ws = WaveSurfer.create({
       container: containerRef.current,
-      waveColor: "hsl(var(--foreground) / 0.5)",
+      waveColor: waveformColor(),
       height: 144,
       barWidth: 1,
       barGap: 2,
@@ -76,7 +82,12 @@ export function useAudioRecorder() {
     const handle = record.renderMicStream(streamRef.current);
     micStreamRef.current = handle;
 
+    const stopFollowingTheme = subscribeToThemeClass(() =>
+      ws.setOptions({ waveColor: waveformColor() }),
+    );
+
     return () => {
+      stopFollowingTheme();
       destroyWaveSurfer();
     };
   }, [isRecording, destroyWaveSurfer]);
