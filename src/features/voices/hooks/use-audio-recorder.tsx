@@ -6,7 +6,6 @@ import RecordPlugin from "wavesurfer.js/dist/plugins/record.esm.js";
 export function useAudioRecorder() {
   const [isRecording, setIsRecording] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
-  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const recorderRef = useRef<RecordRTCType | null>(null);
@@ -78,7 +77,6 @@ export function useAudioRecorder() {
   const startRecording = useCallback(async () => {
     try {
       setError(null);
-      setAudioBlob(null);
       setElapsedTime(0);
 
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -123,7 +121,6 @@ export function useAudioRecorder() {
 
       recorder.stopRecording(() => {
         const blob = recorder.getBlob();
-        setAudioBlob(blob);
         setIsRecording(false);
         cleanup();
         onBlob?.(blob);
@@ -136,14 +133,12 @@ export function useAudioRecorder() {
     cleanup();
     setIsRecording(false);
     setElapsedTime(0);
-    setAudioBlob(null);
     setError(null);
   }, [cleanup]);
 
   return {
     isRecording,
     elapsedTime,
-    audioBlob,
     containerRef,
     error,
     startRecording,

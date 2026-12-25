@@ -1,8 +1,8 @@
-import { Mic, Square, RotateCcw, X, FileAudio, Play, Pause } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 
-import { cn, formatFileSize } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { useAudioPlayback } from "@/hooks/use-audio-playback";
+import { SamplePreview } from "@/features/voices/components/sample-preview";
 import { useAudioRecorder } from "@/features/voices/hooks/use-audio-recorder";
 
 function formatTime(seconds: number) {
@@ -21,12 +21,9 @@ export function VoiceRecorder({
   onFileChange: (file: File | null) => void;
   isInvalid?: boolean;
 }) {
-  const { isPlaying, togglePlay } = useAudioPlayback(file);
-
   const {
     isRecording,
     elapsedTime,
-    audioBlob,
     containerRef,
     error,
     startRecording,
@@ -43,9 +40,9 @@ export function VoiceRecorder({
     });
   };
 
-  const handleReRecord = () => {
-    onFileChange(null);
-    resetRecording();
+  const handleFileChange = (next: File | null) => {
+    if (!next) resetRecording();
+    onFileChange(next);
   };
 
   if (error) {
@@ -60,51 +57,7 @@ export function VoiceRecorder({
   }
 
   if (file) {
-    return (
-      <div className="flex items-center gap-3 rounded-xl border p-4">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-muted">
-          <FileAudio className="size-5 text-muted-foreground" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{file.name}</p>
-          <p className="text-xs text-muted-foreground">
-            {formatFileSize(file.size)}
-            {audioBlob && elapsedTime > 0 && <>&nbsp;&middot;&nbsp;{formatTime(elapsedTime)}</>}
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={togglePlay}
-          title={isPlaying ? "Pause" : "Play"}
-        >
-          {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={handleReRecord}
-          title="Re-record"
-        >
-          <RotateCcw className="size-4" />
-        </Button>
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={handleReRecord}
-          title="Remove"
-        >
-          <X className="size-4" />
-        </Button>
-      </div>
-    );
+    return <SamplePreview file={file} onFileChange={handleFileChange} />;
   }
 
   if (isRecording) {

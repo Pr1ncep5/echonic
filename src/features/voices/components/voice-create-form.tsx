@@ -9,13 +9,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AudioLines,
   FolderOpen,
-  X,
-  FileAudio,
   Upload,
   Mic,
   Tag,
-  Play,
-  Pause,
   Check,
   ChevronsUpDown,
   Globe,
@@ -24,8 +20,7 @@ import {
 } from "lucide-react";
 import locales from "locale-codes";
 
-import { cn, formatFileSize } from "@/lib/utils";
-import { useAudioPlayback } from "@/hooks/use-audio-playback";
+import { cn } from "@/lib/utils";
 import { useTRPC } from "@/trpc/client";
 
 import { Button } from "@/components/ui/button";
@@ -51,6 +46,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { VOICE_CATEGORIES, VOICE_CATEGORY_LABELS } from "@/features/voices/data/voice-categories";
+import { SamplePreview } from "@/features/voices/components/sample-preview";
 import { VoiceRecorder } from "@/features/voices/components/voice-recorder";
 import {
   MAX_UPLOAD_SIZE_BYTES,
@@ -102,8 +98,6 @@ function FileDropzone({
   onFileChange: (file: File | null) => void;
   isInvalid?: boolean;
 }) {
-  const { isPlaying, togglePlay } = useAudioPlayback(file);
-
   const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
     accept: { "audio/*": [] },
     maxSize: MAX_UPLOAD_SIZE_BYTES,
@@ -116,25 +110,7 @@ function FileDropzone({
   });
 
   if (file) {
-    return (
-      <div className="flex items-center gap-3 rounded-xl border p-4">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-muted">
-          <FileAudio className="size-5 text-muted-foreground" />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{file.name}</p>
-          <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
-        </div>
-
-        <Button type="button" variant="ghost" size="icon-sm" onClick={togglePlay}>
-          {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={() => onFileChange(null)}>
-          <X className="size-4" />
-        </Button>
-      </div>
-    );
+    return <SamplePreview file={file} onFileChange={onFileChange} />;
   }
 
   return (
