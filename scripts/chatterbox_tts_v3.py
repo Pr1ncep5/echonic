@@ -68,11 +68,11 @@ app = modal.App("chatterbox-tts-v3", image=image)
 # and Multilingual divides by it, which crashes the GPU for every request that follows.
 MIN_TEMPERATURE = 0.5
 
-# Multilingual stops after 1000 speech tokens (about 40 seconds) however long the text is,
-# so longer text is spoken in chunks that are joined afterwards. Chinese, Japanese and
-# Korean say far more per character.
-MULTILINGUAL_CHUNK_CHARS = 300
-MULTILINGUAL_CHUNK_CHARS_DENSE = 100
+# Both models stop after 1000 speech tokens (about 40 seconds) however long the text is, and
+# Turbo can speak nonsense before that. So longer text is spoken in chunks that are joined
+# afterwards. Chinese, Japanese and Korean say far more per character.
+CHUNK_CHARS = 300
+CHUNK_CHARS_DENSE = 100
 DENSE_LANGUAGES = {"zh", "ja", "ko"}
 
 # After Latin, Arabic and Hindi sentence ends a space is required, so "3.14" stays whole;
@@ -255,26 +255,31 @@ class Chatterbox:
     ):
         audio_prompt_path = find_voice(voice_key)
         temperature = max(temperature, MIN_TEMPERATURE)
+        limit = CHUNK_CHARS_DENSE if language in DENSE_LANGUAGES else CHUNK_CHARS
+        # A prompt of only whitespace gives no chunks.
+        chunks = split_into_chunks(prompt, limit) or [prompt]
+        # Both models read the Voice's sample once, not once per chunk.
         with self.lock:
             if language == "en":
                 sample_rate = self.turbo.sr
-                wav = self.turbo.generate(
-                    prompt,
-                    audio_prompt_path=audio_prompt_path,
-                    temperature=temperature,
-                    top_p=top_p,
-                    top_k=top_k,
-                    repetition_penalty=repetition_penalty,
-                    norm_loudness=norm_loudness,
+                self.turbo.prepare_conditionals(
+                    audio_prompt_path, exaggeration=0.0, norm_loudness=norm_loudness
+                )
+                wav = torch.cat(
+                    [
+                        self.turbo.generate(
+                            chunk,
+                            temperature=temperature,
+                            top_p=top_p,
+                            top_k=top_k,
+                            repetition_penalty=repetition_penalty,
+                        )
+                        for chunk in chunks
+                    ],
+                    dim=-1,
                 )
             else:
                 sample_rate = self.multilingual.sr
-                limit = (
-                    MULTILINGUAL_CHUNK_CHARS_DENSE
-                    if language in DENSE_LANGUAGES
-                    else MULTILINGUAL_CHUNK_CHARS
-                )
-                # Read the Voice's sample once, not once per chunk.
                 self.multilingual.prepare_conditionals(audio_prompt_path, exaggeration=exaggeration)
                 # Multilingual has no top_k and no loudness normalisation.
                 wav = torch.cat(
@@ -288,8 +293,7 @@ class Chatterbox:
                             top_p=top_p,
                             repetition_penalty=repetition_penalty,
                         )
-                        # A prompt of only whitespace gives no chunks.
-                        for chunk in split_into_chunks(prompt, limit) or [prompt]
+                        for chunk in chunks
                     ],
                     dim=-1,
                 )

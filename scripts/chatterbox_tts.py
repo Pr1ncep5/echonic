@@ -1,6 +1,7 @@
 """Chatterbox TTS API - Text-to-speech with voice cloning on Modal."""
 
 import os
+import re
 from pathlib import Path
 
 import modal
@@ -45,6 +46,39 @@ app = modal.App("chatterbox-tts", image=image)
 # At 0.3 and lower Turbo can speak up to 30 seconds of nonsense. 0 it skips, as if it were 1.
 MIN_TEMPERATURE = 0.5
 
+# Turbo stops after 1000 speech tokens (about 40 seconds) however long the text is, and can
+# speak nonsense before that. So longer text is spoken in chunks that are joined afterwards.
+CHUNK_CHARS = 300
+# The space is required, so "3.14" stays whole.
+SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
+
+
+def split_into_chunks(text: str, limit: int) -> list[str]:
+    """Whole sentences packed into chunks of at most `limit` characters."""
+    chunks: list[str] = []
+    current = ""
+    for sentence in SENTENCE_END.split(text):
+        sentence = sentence.strip()
+        # A sentence longer than a chunk is cut at a space, or mid-word if it has none.
+        while len(sentence) > limit:
+            cut = sentence.rfind(" ", 0, limit)
+            cut = cut if cut > 0 else limit
+            if current:
+                chunks.append(current)
+                current = ""
+            chunks.append(sentence[:cut].strip())
+            sentence = sentence[cut:].strip()
+        if not sentence:
+            continue
+        if current and len(current) + 1 + len(sentence) > limit:
+            chunks.append(current)
+            current = sentence
+        else:
+            current = f"{current} {sentence}".strip()
+    if current:
+        chunks.append(current)
+    return chunks
+
 
 class VoiceNotFoundError(Exception):
     pass
@@ -63,6 +97,7 @@ with image.imports():
     import io
     import threading
 
+    import torch
     import torchaudio as ta
     from chatterbox.tts_turbo import ChatterboxTurboTTS
     from fastapi import (
@@ -176,15 +211,25 @@ class Chatterbox:
     ):
         audio_prompt_path = find_voice(voice_key)
         temperature = max(temperature, MIN_TEMPERATURE)
+        # A prompt of only whitespace gives no chunks.
+        chunks = split_into_chunks(prompt, CHUNK_CHARS) or [prompt]
         with self.lock:
-            wav = self.model.generate(
-                prompt,
-                audio_prompt_path=audio_prompt_path,
-                temperature=temperature,
-                top_p=top_p,
-                top_k=top_k,
-                repetition_penalty=repetition_penalty,
-                norm_loudness=norm_loudness,
+            # Reads the Voice's sample once, not once per chunk.
+            self.model.prepare_conditionals(
+                audio_prompt_path, exaggeration=0.0, norm_loudness=norm_loudness
+            )
+            wav = torch.cat(
+                [
+                    self.model.generate(
+                        chunk,
+                        temperature=temperature,
+                        top_p=top_p,
+                        top_k=top_k,
+                        repetition_penalty=repetition_penalty,
+                    )
+                    for chunk in chunks
+                ],
+                dim=-1,
             )
 
         buffer = io.BytesIO()
