@@ -109,7 +109,7 @@ export function VoiceCreateForm({ scrollable, footer, onError }: VoiceCreateForm
         e.preventDefault();
         form.handleSubmit();
       }}
-      className={cn("flex flex-col", scrollable ? "min-h-0 flex-1" : "gap-6")}
+      className={cn("flex min-w-0 flex-col", scrollable ? "min-h-0 flex-1" : "gap-6")}
     >
       <div
         className={cn(
