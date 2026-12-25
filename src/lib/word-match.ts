@@ -37,7 +37,7 @@ export function matchWords(
   }
 
   let s = 0;
-  
+
   return a.map((_, w) => {
     while (s < b.length && !isMatch(w, s) && pairsFrom(w, s + 1) > pairsFrom(w + 1, s)) s++;
     return s < b.length && isMatch(w, s) ? s++ : null;
