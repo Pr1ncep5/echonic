@@ -114,7 +114,8 @@ def create_api(transcribe: "Callable[[bytes, str | None], Transcription]") -> "F
         ],
     ):
         expected = os.environ["CHATTERBOX_API_KEY"]
-        if not secrets.compare_digest((api_key or "").encode(), expected.encode()):
+        # An empty secret would otherwise match a request without a key.
+        if not expected or not secrets.compare_digest((api_key or "").encode(), expected.encode()):
             raise HTTPException(status_code=403, detail="Invalid API key")
 
     api = FastAPI(
