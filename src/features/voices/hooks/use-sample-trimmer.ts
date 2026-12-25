@@ -72,7 +72,9 @@ export function useSampleTrimmer(file: File) {
       setSelection({ start: 0, end });
       setIsReady(true);
     });
-    regions.on("region-update", (region) => setSelection({ start: region.start, end: region.end }));
+    const stopFollowingRegion = regions.on("region-update", (region) =>
+      setSelection({ start: region.start, end: region.end }),
+    );
     waveSurfer.on("play", () => setIsPlaying(true));
     waveSurfer.on("pause", () => setIsPlaying(false));
     waveSurfer.on("finish", () => setIsPlaying(false));
@@ -90,6 +92,7 @@ export function useSampleTrimmer(file: File) {
     return () => {
       destroyed = true;
       stopFollowingTheme();
+      stopFollowingRegion();
       regionRef.current = null;
       waveSurferRef.current = null;
       waveSurfer.destroy();
