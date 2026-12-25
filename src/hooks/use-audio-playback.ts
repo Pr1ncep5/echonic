@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// Only one preview plays at a time across the app: starting one pauses the previous.
-let currentlyPlaying: HTMLAudioElement | null = null;
+import { claimPlayback, releasePlayback } from "@/lib/exclusive-playback";
 
 export function useAudioPlayback(src: string | File | null) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -17,9 +16,7 @@ export function useAudioPlayback(src: string | File | null) {
       if (audio) {
         audio.pause();
         audio.removeAttribute("src");
-        if (currentlyPlaying === audio) {
-          currentlyPlaying = null;
-        }
+        releasePlayback(audio);
         audioRef.current = null;
       }
       if (objectUrlRef.current) {
@@ -55,10 +52,7 @@ export function useAudioPlayback(src: string | File | null) {
       return;
     }
 
-    if (currentlyPlaying && currentlyPlaying !== audio) {
-      currentlyPlaying.pause();
-    }
-    currentlyPlaying = audio;
+    claimPlayback(audio);
     setIsLoading(true);
     // Rejected when the file cannot be loaded or the browser blocks playback.
     audio.play().catch(() => {

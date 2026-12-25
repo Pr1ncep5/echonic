@@ -10,9 +10,8 @@ import {
   type TTSFormValues,
 } from "@/features/text-to-speech/components/text-to-speech-form";
 import { TTSVoicesProvider } from "../contexts/tts-voices-context";
-import { VoicePreviewPanel } from "../components/voice-preview-panel";
+import { GenerationPlayer } from "../components/generation-player";
 import { PreviewArea } from "../components/preview-area";
-import { VoicePreviewMobile } from "../components/voice-preview-mobile";
 
 export function TextToSpeechDetailView({ generationId }: { generationId: string }) {
   const trpc = useTRPC();
@@ -60,13 +59,8 @@ export function TextToSpeechDetailView({ generationId }: { generationId: string 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div className="flex min-h-0 flex-1 flex-col">
             <TextInputPanel />
-            <VoicePreviewMobile audioUrl={data.audioUrl} voice={generationVoice} text={data.text} />
             <PreviewArea>
-              <VoicePreviewPanel
-                audioUrl={data.audioUrl}
-                voice={generationVoice}
-                text={data.text}
-              />
+              <GenerationPlayer audioUrl={data.audioUrl} voice={generationVoice} text={data.text} />
             </PreviewArea>
           </div>
           <SettingsPanel />

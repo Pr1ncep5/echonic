@@ -12,7 +12,7 @@ test.describe("generating speech", () => {
 
     const generationId = await textToSpeechPage.generationId();
     // Enabled only once the player has loaded the audio.
-    await expect(textToSpeechPage.playerControl).toBeEnabled();
+    await expect(textToSpeechPage.seekBar).toBeEnabled();
 
     await test.step("the audio is in R2 and comes back through our route", async () => {
       const audio = await page.request.get(`/api/audio/${generationId}`);

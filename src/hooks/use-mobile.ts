@@ -9,10 +9,11 @@ function subscribe(onChange: () => void) {
   return () => mql.removeEventListener("change", onChange);
 }
 
+/** Whether the viewport is phone-sized right now. Browser only; for one-off decisions. */
+export function isMobileViewport() {
+  return window.innerWidth < MOBILE_BREAKPOINT;
+}
+
 export function useIsMobile() {
-  return React.useSyncExternalStore(
-    subscribe,
-    () => window.innerWidth < MOBILE_BREAKPOINT,
-    () => false,
-  );
+  return React.useSyncExternalStore(subscribe, isMobileViewport, () => false);
 }
