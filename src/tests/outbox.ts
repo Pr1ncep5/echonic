@@ -18,6 +18,11 @@ export function queuedTasks() {
     .orderBy(asc(outbox.createdAt), asc(outbox.id));
 }
 
+/** The Usage events still waiting to be reported: what the Organization will be billed. */
+export async function queuedUsageEvents() {
+  return (await queuedTasks()).filter((task) => task.kind === "USAGE_EVENT");
+}
+
 /** Puts a task in the outbox, due now unless `availableAt` says otherwise. */
 export async function queueTask(
   task: OutboxTask,

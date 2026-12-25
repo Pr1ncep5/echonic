@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { generation, outbox, voice } from "@/db/schema";
 import { DatabaseError, isUniqueViolation } from "@/db/errors";
 import { uploadAudio } from "@/lib/r2";
+import { isSpeechConfigured } from "@/lib/speech-client";
 import {
   usageEventTask,
   verifySubscription,
@@ -136,6 +137,8 @@ function resolveVoice(
  * - One transaction then inserts the Generation, cancels that cleanup task and queues the
  *   Usage event. Either all three happen or none do, so audio without a row is always
  *   cleaned up, a row never loses its audio, and usage is billed exactly once.
+ *
+ * Word timings are only queued here, so the speech service can never delay or fail a Generation.
  */
 export function generateAudioWorkflow(
   input: GenerateAudioInput,
@@ -188,6 +191,9 @@ export function generateAudioWorkflow(
         metadata: { characters: input.text.length },
       }),
     );
+    const wordTimingsTask = isSpeechConfigured()
+      ? outboxValues({ kind: "WORD_TIMINGS", payload: { generationId } })
+      : null;
     const inserted = yield* Effect.tryPromise({
       try: () =>
         db.transaction(async (tx) => {
@@ -206,6 +212,7 @@ export function generateAudioWorkflow(
           });
           await tx.delete(outbox).where(eq(outbox.id, cleanupTaskId));
           await tx.insert(outbox).values(usageTask);
+          if (wordTimingsTask) await tx.insert(outbox).values(wordTimingsTask);
         }),
       catch: (cause) => new DatabaseError({ operation: "insert", entity: "generation", cause }),
     }).pipe(
@@ -233,8 +240,10 @@ export function generateAudioWorkflow(
       generationId,
     });
 
-    // 7. Report usage to Polar after the response is sent; the cron retries if this fails
+    // 7. After the response is sent, report usage to Polar and time the words; the cron retries
+    // what fails. Scheduled apart, so that the first does not wait for the second.
     yield* scheduleOutboxTasks([usageTask.id]);
+    if (wordTimingsTask) yield* scheduleOutboxTasks([wordTimingsTask.id]);
 
     return { id: generationId };
   });
