@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { Mic, Square } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useMicrophones } from "@/hooks/use-microphones";
+import { MicrophonePicker } from "@/components/microphone-picker";
 import { Button } from "@/components/ui/button";
 import { SamplePreview } from "@/features/voices/components/sample-preview";
 import { useAudioRecorder } from "@/features/voices/hooks/use-audio-recorder";
@@ -34,6 +37,10 @@ export function VoiceRecorder({
     stopRecording,
     resetRecording,
   } = useAudioRecorder();
+  const { microphones, requestAccess } = useMicrophones();
+  const [microphoneId, setMicrophoneId] = useState<string>();
+  // Falls back to the default while the chosen microphone is unplugged.
+  const microphone = microphones.find(({ deviceId }) => deviceId === microphoneId);
 
   const handleStop = () => {
     stopRecording((blob) => {
@@ -107,10 +114,23 @@ export function VoiceRecorder({
         </p>
       </div>
 
-      <Button type="button" variant="outline" size="sm" onClick={startRecording}>
-        <Mic className="size-3.5" />
-        Record
-      </Button>
+      <div className="flex max-w-full flex-col items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => startRecording(microphone?.deviceId)}
+        >
+          <Mic className="size-3.5" />
+          Record
+        </Button>
+        <MicrophonePicker
+          microphones={microphones}
+          value={microphone}
+          onChange={setMicrophoneId}
+          onOpen={requestAccess}
+        />
+      </div>
     </div>
   );
 }

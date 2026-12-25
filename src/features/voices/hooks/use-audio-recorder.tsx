@@ -92,56 +92,61 @@ export function useAudioRecorder() {
     };
   }, [isRecording, destroyWaveSurfer]);
 
-  const startRecording = useCallback(async () => {
-    if (sessionRef.current) return;
-    const session = Symbol("recording");
-    sessionRef.current = session;
+  /** Records with the given microphone, or with the system's default one. */
+  const startRecording = useCallback(
+    async (deviceId?: string) => {
+      if (sessionRef.current) return;
+      const session = Symbol("recording");
+      sessionRef.current = session;
 
-    try {
-      setError(null);
-      setElapsedTime(0);
+      try {
+        setError(null);
+        setElapsedTime(0);
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      });
-      if (sessionRef.current !== session) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
+        const stream = await navigator.mediaDevices.getUserMedia({
+          // "exact", so that a missing microphone is an error and not silently another one.
+          audio: deviceId ? { deviceId: { exact: deviceId } } : true,
+        });
+        if (sessionRef.current !== session) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+
+        const { default: RecordRTC, StereoAudioRecorder } = await import("recordrtc");
+        // Cleanup has already stopped the stream in this case.
+        if (sessionRef.current !== session) return;
+
+        const recorder = new RecordRTC(stream, {
+          recorderType: StereoAudioRecorder,
+          mimeType: "audio/wav",
+          numberOfAudioChannels: 1,
+          desiredSampRate: 44100,
+        });
+
+        recorderRef.current = recorder;
+        recorder.startRecording();
+        setIsRecording(true);
+
+        const startTime = Date.now();
+        timerRef.current = setInterval(() => {
+          setElapsedTime((Date.now() - startTime) / 1000);
+        }, 100);
+      } catch (err) {
+        if (sessionRef.current !== session) return;
+        cleanup();
+
+        if (err instanceof DOMException && err.name === "NotAllowedError") {
+          setError(
+            "Microphone access denied. Please allow microphone access in your browser settings.",
+          );
+        } else {
+          setError("Failed to access microphone. Please check your device.");
+        }
       }
-      streamRef.current = stream;
-
-      const { default: RecordRTC, StereoAudioRecorder } = await import("recordrtc");
-      // Cleanup has already stopped the stream in this case.
-      if (sessionRef.current !== session) return;
-
-      const recorder = new RecordRTC(stream, {
-        recorderType: StereoAudioRecorder,
-        mimeType: "audio/wav",
-        numberOfAudioChannels: 1,
-        desiredSampRate: 44100,
-      });
-
-      recorderRef.current = recorder;
-      recorder.startRecording();
-      setIsRecording(true);
-
-      const startTime = Date.now();
-      timerRef.current = setInterval(() => {
-        setElapsedTime((Date.now() - startTime) / 1000);
-      }, 100);
-    } catch (err) {
-      if (sessionRef.current !== session) return;
-      cleanup();
-
-      if (err instanceof DOMException && err.name === "NotAllowedError") {
-        setError(
-          "Microphone access denied. Please allow microphone access in your browser settings.",
-        );
-      } else {
-        setError("Failed to access microphone. Please check your device.");
-      }
-    }
-  }, [cleanup]);
+    },
+    [cleanup],
+  );
 
   const stopRecording = useCallback(
     (onBlob?: (blob: Blob) => void) => {
