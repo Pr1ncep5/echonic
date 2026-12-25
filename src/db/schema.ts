@@ -15,6 +15,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { createId } from "@paralleldrive/cuid2";
 
+import type { WordTiming } from "@/features/text-to-speech/lib/word-timings";
+
 export const voiceVariantEnum = pgEnum("voice_variant", ["SYSTEM", "CUSTOM"]);
 
 export const voiceCategoryEnum = pgEnum("voice_category", [
@@ -85,6 +87,10 @@ export const generation = pgTable(
     topK: integer("top_k").notNull(),
     repetitionPenalty: doublePrecision("repetition_penalty").notNull(),
 
+    // For Read-along. Filled in shortly after the Generation is made, and left null when there
+    // is no speech service or its words could not be matched to the text.
+    wordTimings: jsonb("word_timings").$type<WordTiming[]>(),
+
     // Sent by the client once per submit, so a retried request returns the first Generation
     // instead of generating and billing again.
     idempotencyKey: text("idempotency_key"),
@@ -107,10 +113,11 @@ export const outboxKindEnum = pgEnum("outbox_kind", [
   "R2_DELETE",
   "R2_DELETE_PREFIX",
   "USAGE_EVENT",
+  "WORD_TIMINGS",
 ]);
 
 /**
- * Side effects on external services (R2, Polar) that must eventually happen. A row is
+ * Work with external services (R2, Polar, the speech service) that must eventually happen. A row is
  * written in the same transaction as the change that causes it and removed once the
  * side effect succeeds. See docs/adr/0002-outbox-for-external-side-effects.md.
  */

@@ -9,6 +9,7 @@ import { outbox } from "@/db/schema";
 import { DatabaseError } from "@/db/errors";
 import { deleteAudio, deleteAudioByPrefix } from "@/lib/r2";
 import { polar } from "@/lib/polar";
+import { timeWordsWorkflow } from "@/features/text-to-speech/workflows/time-words-workflow";
 import { outboxTaskSchema, type OutboxTask } from "../domain/tasks";
 
 type OutboxRow = typeof outbox.$inferSelect;
@@ -20,6 +21,11 @@ type OutboxRow = typeof outbox.$inferSelect;
 const UPLOAD_CLEANUP_DELAY_MS = 30 * 60 * 1000;
 const MAX_BACKOFF_MS = 6 * 60 * 60 * 1000;
 const DRAIN_BATCH_SIZE = 50;
+/**
+ * Read-along is only an extra and every try costs GPU time, so it is given up after about
+ * eight hours of retries. Everything else is retried until it succeeds.
+ */
+const MAX_WORD_TIMINGS_ATTEMPTS = 10;
 
 /**
  * Values for an outbox row. Insert them in the same transaction as the change that causes
@@ -69,6 +75,8 @@ function performTask(task: OutboxTask): Promise<unknown> {
           },
         ],
       });
+    case "WORD_TIMINGS":
+      return Effect.runPromise(timeWordsWorkflow(task.payload.generationId));
   }
 }
 
@@ -86,13 +94,19 @@ function processRow(row: OutboxRow): Effect.Effect<boolean> {
   }).pipe(
     Effect.catch((error) =>
       Effect.tryPromise(async () => {
-        const backoffMs = Math.min(60_000 * 2 ** row.attempts, MAX_BACKOFF_MS);
-        Sentry.logger.warn("Outbox task failed; will retry", {
+        const attempts = row.attempts + 1;
+        const givesUp = row.kind === "WORD_TIMINGS" && attempts >= MAX_WORD_TIMINGS_ATTEMPTS;
+        Sentry.logger.warn(`Outbox task failed; ${givesUp ? "giving up" : "will retry"}`, {
           outboxId: row.id,
           kind: row.kind,
-          attempts: row.attempts + 1,
+          attempts,
           error,
         });
+        if (givesUp) {
+          await db.delete(outbox).where(eq(outbox.id, row.id));
+          return false;
+        }
+        const backoffMs = Math.min(60_000 * 2 ** row.attempts, MAX_BACKOFF_MS);
         await db
           .update(outbox)
           .set({
@@ -130,7 +144,8 @@ export function drainOutbox(): Effect.Effect<{ processed: number; failed: number
           .select()
           .from(outbox)
           .where(lte(outbox.availableAt, new Date()))
-          .orderBy(asc(outbox.availableAt))
+          // Word timings last: they are slow, and billing and deletions must not wait for them.
+          .orderBy(sql`${outbox.kind} = 'WORD_TIMINGS'`, asc(outbox.availableAt))
           .limit(DRAIN_BATCH_SIZE),
       catch: (cause) => new DatabaseError({ operation: "select", entity: "outbox", cause }),
     });

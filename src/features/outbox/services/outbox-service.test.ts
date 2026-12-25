@@ -4,8 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { outbox } from "@/db/schema";
 import { deleteAudio, deleteAudioByPrefix } from "@/lib/r2";
-import { givenSubscription, polarIngest } from "@/tests/external";
-import { createMember, createOrganization, createSystemVoice } from "@/tests/factories";
+import { givenSpeechFails, givenSubscription, polarIngest, speechPost } from "@/tests/external";
+import {
+  createGeneration,
+  createMember,
+  createOrganization,
+  createSystemVoice,
+} from "@/tests/factories";
 import { queuedTasks, queueTask, usageEvent } from "@/tests/outbox";
 import { callerAs } from "@/tests/trpc";
 import { drainOutbox } from "./outbox-service";
@@ -148,6 +153,36 @@ describe("a side effect that fails is kept and retried later", () => {
     expect(result).toEqual({ processed: 0, failed: 1 });
     expect(polarIngest).not.toHaveBeenCalled();
     expect(await queuedTasks()).toMatchObject([{ attempts: 1 }]);
+  });
+});
+
+describe("word timings are only an extra", () => {
+  async function queueWordTimings(overrides?: { attempts?: number; availableAt?: Date }) {
+    const org = await createOrganization();
+    const { id } = await createGeneration(org.id);
+    await queueTask({ kind: "WORD_TIMINGS", payload: { generationId: id } }, overrides);
+  }
+
+  it("lets everything else go first, even what was queued later", async () => {
+    await queueWordTimings({ availableAt: new Date(Date.now() - HOUR) });
+    await queueTask(usageEvent("org_1", "generation_1"));
+
+    await drain();
+
+    const [billed] = polarIngest.mock.invocationCallOrder;
+    const [timed] = speechPost.mock.invocationCallOrder;
+    expect(billed).toBeLessThan(timed ?? 0);
+  });
+
+  it("gives them up after ten attempts, but never a Usage event", async () => {
+    givenSpeechFails(500);
+    polarIngest.mockRejectedValueOnce(new Error("Polar is unavailable"));
+    await queueWordTimings({ attempts: 9 });
+    await queueTask(usageEvent("org_1", "generation_1"), { attempts: 9 });
+
+    expect(await drain()).toEqual({ processed: 0, failed: 2 });
+
+    expect(await queuedTasks()).toMatchObject([{ kind: "USAGE_EVENT", attempts: 10 }]);
   });
 });
 

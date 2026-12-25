@@ -139,6 +139,9 @@ export const fakeFetch = vi.fn<
 /** Replaces the functions of `@/lib/r2`; tests reach them with `vi.mocked(uploadAudio)`. */
 export const fakeR2 = {
   uploadAudio: vi.fn<typeof r2.uploadAudio>(() => Effect.void),
+  downloadAudio: vi.fn<typeof r2.downloadAudio>(() =>
+    Effect.succeed(new TextEncoder().encode("audio")),
+  ),
   deleteAudio: vi.fn<typeof r2.deleteAudio>(async () => {}),
   deleteAudioByPrefix: vi.fn<typeof r2.deleteAudioByPrefix>(async () => {}),
   getSignedAudioUrl: vi.fn<typeof r2.getSignedAudioUrl>(async (key) => `https://r2.invalid/${key}`),

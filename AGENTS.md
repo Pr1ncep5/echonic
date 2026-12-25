@@ -54,6 +54,7 @@ Lint is oxlint, format is oxfmt. Do not hand-format or argue with them.
 - Never accept an `orgId` from client input.
 - Paid operations check for an active Polar subscription first, then queue a usage event in the same transaction as the row for the work.
 - Billing and deleting a Custom voice are for owners and admins: use `orgAdminProcedure`.
+- The speech service never delays, fails or bills a Generation: word timings for Read-along are queued in the outbox and may never arrive.
 - Deleting from R2 and reporting usage to Polar go through the outbox (`features/outbox`, ADR 0002), never as a bare call after a database write.
 
 ## Structure

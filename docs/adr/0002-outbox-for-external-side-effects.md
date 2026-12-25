@@ -6,4 +6,6 @@ We chose this over in-process compensation (Effect `acquireRelease`), which we u
 
 Uploads use the same table in reverse: before uploading, a delayed delete of the key is queued; the transaction that inserts the owning row cancels it. If the request dies, the delete survives and runs after 30 minutes.
 
+The table also holds work for the speech service: finding out when each word of a Generation is spoken. Unlike the others it is only an extra, so it runs last and is given up after ten attempts.
+
 Consequences: every task must be idempotent, because two drains may run the same row (R2 deletes are; Polar deduplicates on `external_id`). A scheduler must call the cron route, or failed side effects wait forever. Moving off this later means replacing every place that writes to `outbox`.

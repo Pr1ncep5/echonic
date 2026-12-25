@@ -17,7 +17,7 @@ import {
   createOrganization,
   createSystemVoice,
 } from "@/tests/factories";
-import { queuedTasks } from "@/tests/outbox";
+import { queuedTasks, queuedUsageEvents } from "@/tests/outbox";
 import { callerAs, rejection } from "@/tests/trpc";
 import { getAppErrorCode } from "@/trpc/app-error";
 import { GENERATIONS_PER_MINUTE } from "../data/constants";
@@ -85,8 +85,9 @@ describe("a Generation is billed exactly once", () => {
         r2ObjectKey: `generations/orgs/${org.id}/${id}`,
       },
     ]);
-    // Only the Usage event is left: the upload's cleanup task was cancelled.
-    expect(await queuedTasks()).toMatchObject([
+    // The upload's cleanup task was cancelled, so nothing will delete the audio.
+    expect((await queuedTasks()).map((task) => task.kind)).not.toContain("R2_DELETE");
+    expect(await queuedUsageEvents()).toMatchObject([
       {
         kind: "USAGE_EVENT",
         payload: {
@@ -110,7 +111,7 @@ describe("a Generation is billed exactly once", () => {
     expect(retry.id).toBe(first.id);
     expect(chatterboxPost).toHaveBeenCalledTimes(1);
     expect(await storedGenerations()).toHaveLength(1);
-    expect(await queuedTasks()).toHaveLength(1);
+    expect(await queuedUsageEvents()).toHaveLength(1);
   });
 
   it("returns the first Generation for a reused key even if the text differs", async () => {
@@ -134,7 +135,7 @@ describe("a Generation is billed exactly once", () => {
 
     expect(second.id).not.toBe(first.id);
     expect(await storedGenerations()).toHaveLength(2);
-    expect((await queuedTasks()).map((task) => task.kind)).toEqual(["USAGE_EVENT", "USAGE_EVENT"]);
+    expect(await queuedUsageEvents()).toHaveLength(2);
   });
 
   it("bills once when two identical submits arrive at the same time", async () => {
@@ -149,8 +150,7 @@ describe("a Generation is billed exactly once", () => {
 
     expect(second.id).toBe(first.id);
     expect(await storedGenerations()).toHaveLength(1);
-    const tasks = await queuedTasks();
-    expect(tasks.filter((task) => task.kind === "USAGE_EVENT")).toHaveLength(1);
+    expect(await queuedUsageEvents()).toHaveLength(1);
   });
 
   it("keeps idempotency keys apart between Organizations", async () => {

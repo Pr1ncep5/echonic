@@ -38,6 +38,10 @@ _Avoid_: Voice training, voice upload
 One text-to-speech result: the text, the Voice used, the settings, and the audio. It remains in the Organization's history after its Voice is deleted.
 _Avoid_: Synthesis, TTS job, history item, clip
 
+**Read-along**:
+The text of a Generation with the word being spoken highlighted while its audio plays.
+_Avoid_: Transcript, captions, karaoke
+
 ### Billing
 
 **Subscription**:

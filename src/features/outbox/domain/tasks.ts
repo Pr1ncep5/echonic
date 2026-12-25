@@ -1,10 +1,11 @@
 import { z } from "zod";
 
 /**
- * A side effect on an external service that must eventually happen.
+ * Work with an external service that must eventually happen.
  * - R2_DELETE: delete one stored audio object.
  * - R2_DELETE_PREFIX: delete every object under a prefix (a deleted Organization's audio).
  * - USAGE_EVENT: ingest a Usage event into Polar.
+ * - WORD_TIMINGS: find out when each word of a Generation is spoken, for Read-along.
  */
 export const outboxTaskSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("R2_DELETE"), payload: z.object({ key: z.string().min(1) }) }),
@@ -23,6 +24,10 @@ export const outboxTaskSchema = z.discriminatedUnion("kind", [
       // When the billable work happened, not when the event was finally delivered.
       occurredAt: z.iso.datetime(),
     }),
+  }),
+  z.object({
+    kind: z.literal("WORD_TIMINGS"),
+    payload: z.object({ generationId: z.string().min(1) }),
   }),
 ]);
 
