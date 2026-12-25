@@ -75,3 +75,17 @@ describe("Generations belong to one Organization", () => {
     ]);
   });
 });
+
+it("refuses a temperature below the minimum", async () => {
+  const org = await createOrganization();
+  const caller = await callerAs(await createMember(org.id));
+
+  await expect(
+    caller.generations.create({
+      text: "Hello",
+      voiceId: "any",
+      temperature: 0.4,
+      idempotencyKey: crypto.randomUUID(),
+    }),
+  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+});

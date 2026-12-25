@@ -1,3 +1,5 @@
+import { TEMPERATURE_MIN } from "./constants";
+
 interface Slider {
   id: "temperature" | "topP" | "topK" | "repetitionPenalty";
   label: string;
@@ -18,7 +20,7 @@ export const sliders: Slider[] = [
     description: "How freely the delivery varies. Higher is livelier but less predictable.",
     leftLabel: "Consistent",
     rightLabel: "Expressive",
-    min: 0,
+    min: TEMPERATURE_MIN,
     max: 2,
     step: 0.1,
     precision: 1,
