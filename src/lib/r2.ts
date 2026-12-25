@@ -18,6 +18,12 @@ export class StorageUploadError extends Data.TaggedError("StorageUpload")<{
   readonly cause: unknown;
 }> {}
 
+/** Thrown when audio cannot be read back from R2. */
+export class StorageDownloadError extends Data.TaggedError("StorageDownload")<{
+  readonly key: string;
+  readonly cause: unknown;
+}> {}
+
 const r2 = new S3Client({
   region: "auto",
   endpoint: `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
@@ -55,6 +61,22 @@ export function uploadAudio({
       ),
     catch: (cause) => new StorageUploadError({ key, cause }),
   }).pipe(Effect.asVoid);
+}
+
+export function downloadAudio(
+  key: string,
+): Effect.Effect<Uint8Array<ArrayBuffer>, StorageDownloadError> {
+  return Effect.tryPromise({
+    try: async (abortSignal) => {
+      const { Body } = await r2.send(
+        new GetObjectCommand({ Bucket: env.R2_BUCKET_NAME, Key: key }),
+        { abortSignal },
+      );
+      if (!Body) throw new Error("The object has no content");
+      return new Uint8Array(await Body.transformToByteArray());
+    },
+    catch: (cause) => new StorageDownloadError({ key, cause }),
+  });
 }
 
 export async function deleteAudio(key: string): Promise<void> {

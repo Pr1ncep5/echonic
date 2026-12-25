@@ -15,6 +15,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { createId } from "@paralleldrive/cuid2";
 
+import type { WordTiming } from "@/features/text-to-speech/lib/word-timings";
+
 export const voiceVariantEnum = pgEnum("voice_variant", ["SYSTEM", "CUSTOM"]);
 
 export const voiceCategoryEnum = pgEnum("voice_category", [
@@ -84,6 +86,10 @@ export const generation = pgTable(
     topP: doublePrecision("top_p").notNull(),
     topK: integer("top_k").notNull(),
     repetitionPenalty: doublePrecision("repetition_penalty").notNull(),
+
+    // For Read-along. Filled in shortly after the Generation is made, and left null when there
+    // is no speech service or its words could not be matched to the text.
+    wordTimings: jsonb("word_timings").$type<WordTiming[]>(),
 
     // Sent by the client once per submit, so a retried request returns the first Generation
     // instead of generating and billing again.
