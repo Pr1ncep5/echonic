@@ -44,6 +44,11 @@ vi.mock("@/lib/chatterbox-client", async () => {
   return fakeChatterbox;
 });
 
+vi.mock("@/lib/speech-client", async () => {
+  const { fakeSpeech } = await import("./external");
+  return fakeSpeech;
+});
+
 beforeEach(async () => {
   signOut();
   resetExternal();
