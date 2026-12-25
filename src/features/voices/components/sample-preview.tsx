@@ -3,8 +3,9 @@
 import { FileAudio, Pause, Play, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useAudioDuration } from "@/hooks/use-audio-duration";
 import { useAudioPlayback } from "@/hooks/use-audio-playback";
-import { formatFileSize } from "@/lib/utils";
+import { formatDuration, formatFileSize } from "@/lib/utils";
 
 /** The chosen sample for Voice cloning: listen to it or remove it. */
 export function SamplePreview({
@@ -15,6 +16,7 @@ export function SamplePreview({
   onFileChange: (file: File | null) => void;
 }) {
   const { isPlaying, togglePlay } = useAudioPlayback(file);
+  const duration = useAudioDuration(file);
 
   return (
     <div className="overflow-hidden rounded-xl border">
@@ -25,7 +27,10 @@ export function SamplePreview({
 
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{file.name}</p>
-          <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
+          <p className="text-xs text-muted-foreground">
+            {formatFileSize(file.size)}
+            {duration !== null && ` · ${formatDuration(duration)}`}
+          </p>
         </div>
 
         <Button
